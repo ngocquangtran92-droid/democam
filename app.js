@@ -1020,7 +1020,7 @@ if (!window.APP_SOUNDS) setStatus('Thiếu file sounds.js nên không có âm b�
     'vis=' + document.visibilityState,
     'cam=' + (stream ? (stream.getVideoTracks()[0].muted ? 'muted' : 'chạy') : 'tắt')
   ].join(' ');
-  dbg('build 87-debug | ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, ''));
+  dbg('build 88-debug | ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, ''));
   dbg(info());
   let last = '';
   setInterval(() => { try { const t = info(); if (t !== last) { last = t; dbg(t); } } catch (e) {} }, 1000);
@@ -1046,12 +1046,46 @@ if (!window.APP_SOUNDS) setStatus('Thiếu file sounds.js nên không có âm b�
   add('type=play-and-record', setType('play-and-record'));
   add('type=auto', setType('auto'));
   add('Reset kênh', async () => { await recoverAudioOutput(true); dbg('đã suspend + resume'); });
-  add('Tạo lại AudioContext', async () => {
+  const recreateCtx = async () => {
     if (audioCtx) { try { await audioCtx.close(); } catch (e) {} }
     audioCtx = null;
     Object.keys(sndBuf).forEach(k => delete sndBuf[k]);
     Object.keys(sndPromise).forEach(k => delete sndPromise[k]);
     createAudioContextIfNeeded(); await recoverAudioOutput();
     dbg('đã tạo lại AudioContext: ' + (audioCtx ? audioCtx.state : 'thất bại'));
+  };
+  add('Tạo lại AudioContext', recreateCtx);
+
+  // Chạy lần lượt từng cách, mỗi bước cách nhau 5 giây; người nghe ghi lại số bước nào TO
+  add('▶ CHẠY THỬ TỰ ĐỘNG', async () => {
+    if (!stream) return dbg('HÃY BẬT CAMERA TRƯỚC rồi bấm lại nút này');
+    const key = $('sndStyle').value;
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const el = async () => { const ok = await playViaElement(key); dbg('   -> thẻ audio ' + (ok ? 'đã phát' : 'lỗi ' + lastElErr)); };
+    const wa = async () => {
+      createAudioContextIfNeeded(); await recoverAudioOutput();
+      const ok = await playSound(key, 1);
+      dbg('   -> Web Audio ' + (ok ? 'đã phát' : 'không phát được'));
+    };
+    const steps = [
+      ['Gốc: thẻ audio', el],
+      ['Gốc: Web Audio', wa],
+      ['type=play-and-record rồi thẻ audio', async () => { if (as) as.type = 'play-and-record'; await el(); }],
+      ['type=playback rồi thẻ audio', async () => { if (as) as.type = 'playback'; await el(); }],
+      ['Reset kênh (suspend + resume) rồi thẻ audio', async () => { await recoverAudioOutput(true); await wait(600); await el(); }],
+      ['Tạo lại AudioContext rồi Web Audio', async () => { await recreateCtx(); await wa(); }],
+      ['mediaSession = playing rồi thẻ audio', async () => {
+        try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'GuardDog AI Cam' }); navigator.mediaSession.playbackState = 'playing'; }
+        catch (e) { dbg('   mediaSession lỗi: ' + (e && e.message || e)); }
+        await el();
+      }],
+      ['Tắt rồi bật lại camera, đợi 3 giây, thẻ audio rồi Web Audio', async () => { await start(); await wait(3000); await el(); await wait(3000); await wa(); }]
+    ];
+    for (let n = 0; n < steps.length; n++) {
+      dbg('=== BƯỚC ' + (n + 1) + '/' + steps.length + ': ' + steps[n][0] + ' | ' + info());
+      try { await steps[n][1](); } catch (e) { dbg('   lỗi: ' + (e && e.message || e)); }
+      await wait(5000);
+    }
+    dbg('=== XONG. Cho mình biết các bước nghe TO.');
   });
 })();
