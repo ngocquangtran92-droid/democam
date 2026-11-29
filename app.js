@@ -292,6 +292,8 @@ async function start() {
     $('btnStart').style.display = 'none'; $('btnStop').style.display = '';
     setStatus(motionOnlyFallback ? 'Đang giám sát chuyển động (AI chưa sẵn sàng)' : 'Đang giám sát...', motionOnlyFallback ? '#ffb84d' : '#35c46a');
     timer = setInterval(tick, eco ? 500 : 250);   // tiết kiệm pin: kiểm tra 2 lần/giây thay vì 4
+    // iOS đổi kênh âm sau khi camera bật làm âm báo nhỏ: khởi động lại kênh phát (giống lúc quay lại app) để âm báo to lại
+    [400, 1500].forEach(ms => setTimeout(() => { if (stream) recoverAudioOutput(true); }, ms));
     if ($('chkPerson').checked && !model) setTimeout(() => { if (stream && $('chkPerson').checked) loadModel(); }, 100);
   } catch (e) {
     resetCameraState();
