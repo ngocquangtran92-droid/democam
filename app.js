@@ -209,8 +209,9 @@ function createAudioContextIfNeeded() {
   return audioCtx;
 }
 
+let audioTypeOverride = null;   // chỉ đặt giá trị khi chạy thử #debug
 function setPlaybackAudioSession() {
-  try { if (navigator.audioSession && 'type' in navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  try { if (navigator.audioSession && 'type' in navigator.audioSession) navigator.audioSession.type = audioTypeOverride || 'playback'; } catch (e) {}
 }
 
 async function recoverAudioOutput(restartRunning = false) {
@@ -1020,7 +1021,7 @@ if (!window.APP_SOUNDS) setStatus('Thiếu file sounds.js nên không có âm b�
     'vis=' + document.visibilityState,
     'cam=' + (stream ? (stream.getVideoTracks()[0].muted ? 'muted' : 'chạy') : 'tắt')
   ].join(' ');
-  dbg('build 88-debug | ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, ''));
+  dbg('build 89-debug | ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, ''));
   dbg(info());
   let last = '';
   setInterval(() => { try { const t = info(); if (t !== last) { last = t; dbg(t); } } catch (e) {} }, 1000);
@@ -1056,36 +1057,65 @@ if (!window.APP_SOUNDS) setStatus('Thiếu file sounds.js nên không có âm b�
   };
   add('Tạo lại AudioContext', recreateCtx);
 
-  // Chạy lần lượt từng cách, mỗi bước cách nhau 5 giây; người nghe ghi lại số bước nào TO
+  // Mỗi bước đều khởi động lại camera trước (cùng điều kiện ban đầu), rồi thử một cách phát khác nhau.
+  // Người nghe ghi lại bước nào tiếng ra LOA DƯỚI / to.
   add('▶ CHẠY THỬ TỰ ĐỘNG', async () => {
     if (!stream) return dbg('HÃY BẬT CAMERA TRƯỚC rồi bấm lại nút này');
     const key = $('sndStyle').value;
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const el = async () => { const ok = await playViaElement(key); dbg('   -> thẻ audio ' + (ok ? 'đã phát' : 'lỗi ' + lastElErr)); };
-    const wa = async () => {
-      createAudioContextIfNeeded(); await recoverAudioOutput();
-      const ok = await playSound(key, 1);
-      dbg('   -> Web Audio ' + (ok ? 'đã phát' : 'không phát được'));
-    };
+    const fresh = async ov => { audioTypeOverride = ov; await start(); await wait(2500); };
     const steps = [
-      ['Gốc: thẻ audio', el],
-      ['Gốc: Web Audio', wa],
-      ['type=play-and-record rồi thẻ audio', async () => { if (as) as.type = 'play-and-record'; await el(); }],
-      ['type=playback rồi thẻ audio', async () => { if (as) as.type = 'playback'; await el(); }],
-      ['Reset kênh (suspend + resume) rồi thẻ audio', async () => { await recoverAudioOutput(true); await wait(600); await el(); }],
-      ['Tạo lại AudioContext rồi Web Audio', async () => { await recreateCtx(); await wa(); }],
-      ['mediaSession = playing rồi thẻ audio', async () => {
-        try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'GuardDog AI Cam' }); navigator.mediaSession.playbackState = 'playing'; }
-        catch (e) { dbg('   mediaSession lỗi: ' + (e && e.message || e)); }
-        await el();
+      ['Mốc: bật lại camera như bình thường -> thẻ audio', async () => { await fresh(null); await el(); }],
+      ['Không ép audioSession.type (auto) trước khi bật camera -> thẻ audio', async () => { await fresh('auto'); await el(); }],
+      ['type=play-and-record trước khi bật camera -> thẻ audio', async () => { await fresh('play-and-record'); await el(); }],
+      ['Tạm dừng rồi phát lại video xem trước -> thẻ audio', async () => {
+        await fresh(null); video.pause(); await video.play(); await wait(500); await el();
       }],
-      ['Tắt rồi bật lại camera, đợi 3 giây, thẻ audio rồi Web Audio', async () => { await start(); await wait(3000); await el(); await wait(3000); await wa(); }]
+      ['Bật tiếng video xem trước (muted=false), phát lại -> thẻ audio', async () => {
+        await fresh(null); video.muted = false; video.pause(); await video.play(); await wait(500); await el(); video.muted = true;
+      }],
+      ['Phát âm báo bằng thẻ <video> ẩn', async () => {
+        await fresh(null);
+        const e = getSoundEl(key);
+        if (!e) return dbg('   không có file âm');
+        const v = document.createElement('video');
+        v.setAttribute('playsinline', ''); v.playsInline = true; v.src = e.src;
+        v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
+        document.body.appendChild(v);
+        try { await v.play(); dbg('   -> thẻ video đã phát'); } catch (err) { dbg('   -> thẻ video lỗi ' + (err && err.name)); }
+        setTimeout(() => v.remove(), 8000);
+      }],
+      ['Web Audio -> MediaStream -> thẻ audio srcObject', async () => {
+        await fresh(null);
+        createAudioContextIfNeeded(); await recoverAudioOutput();
+        const dest = audioCtx.createMediaStreamDestination();
+        const a = document.createElement('audio');
+        a.setAttribute('playsinline', ''); a.srcObject = dest.stream; document.body.appendChild(a);
+        try { await a.play(); } catch (err) { dbg('   audio srcObject lỗi ' + (err && err.name)); }
+        const buf = await loadSound(key);
+        if (!buf) return dbg('   không giải mã được file âm');
+        const src = audioCtx.createBufferSource(); src.buffer = buf; src.connect(dest); src.start();
+        dbg('   -> đã phát qua MediaStream');
+        setTimeout(() => a.remove(), 8000);
+      }],
+      ['Đọc bằng speechSynthesis "Kính chào quý khách"', async () => {
+        await fresh(null);
+        if (!('speechSynthesis' in window)) return dbg('   không có speechSynthesis');
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance('Kính chào quý khách');
+        u.lang = 'vi-VN'; if (viVoice) u.voice = viVoice; u.volume = 1;
+        speechSynthesis.speak(u);
+        dbg('   -> đã gọi speechSynthesis (giọng: ' + (viVoice ? viVoice.name : 'mặc định') + ')');
+      }]
     ];
     for (let n = 0; n < steps.length; n++) {
-      dbg('=== BƯỚC ' + (n + 1) + '/' + steps.length + ': ' + steps[n][0] + ' | ' + info());
+      dbg('=== BƯỚC ' + (n + 1) + '/' + steps.length + ': ' + steps[n][0]);
       try { await steps[n][1](); } catch (e) { dbg('   lỗi: ' + (e && e.message || e)); }
+      dbg('   ' + info());
       await wait(5000);
     }
-    dbg('=== XONG. Cho mình biết các bước nghe TO.');
+    audioTypeOverride = null;
+    dbg('=== XONG. Cho mình biết các bước tiếng ra LOA DƯỚI hoặc nghe TO.');
   });
 })();
