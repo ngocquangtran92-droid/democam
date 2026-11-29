@@ -258,6 +258,7 @@ async function start() {
   resetCameraState();
   try {
     // Khởi tạo/đánh thức bộ phát trong thao tác chạm, trước khi mở camera.
+    unlockSoundEls();   // phải chạy trước mọi await để còn nằm trong thao tác chạm
     if ($('sndStyle').value === 'welcome' && !SOUNDS.welcome) unlockSpeech();
     await prepareAudioOutput();
     const vc = { width: { ideal: 1280 }, height: { ideal: 720 } };
@@ -415,6 +416,7 @@ function setMute(m) {
 
 async function beep() {
   if (muted) return;
+  if (IS_IOS && await playViaElement($('sndStyle').value)) return;   // iPhone: ưu tiên thẻ <audio>
   if (!createAudioContextIfNeeded()) return;
   if (audioCtx.state !== 'running') await recoverAudioOutput();
   const v = 1; // Âm lượng do thiết bị điều khiển
@@ -428,6 +430,43 @@ async function beep() {
    và chạy giống nhau trên mọi máy, kể cả khi mất mạng. */
 const SOUNDS = window.APP_SOUNDS || {};   // lấy từ file sounds.js
 const sndBuf = {}, sndPromise = {};   // khóa -> AudioBuffer đã giải mã
+
+/* iPhone: phát âm báo bằng thẻ <audio> thay vì Web Audio. Khi camera bật, iOS làm âm Web Audio nhỏ đi,
+   còn thẻ <audio> đi đường phát media thông thường nên thường to hơn. Web Audio vẫn là dự phòng. */
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const sndEl = {};   // khóa -> thẻ <audio>
+
+function getSoundEl(key) {
+  if (!SOUNDS[key]) return null;
+  if (!sndEl[key]) {
+    try {
+      const bin = atob(SOUNDS[key]), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const el = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' })));
+      el.preload = 'auto';
+      sndEl[key] = el;
+    } catch (e) { return null; }
+  }
+  return sndEl[key];
+}
+
+// Gọi ngay trong thao tác chạm (trước mọi await): phát tắt tiếng rồi dừng để iOS cho phép phát lại sau này mà không cần chạm
+function unlockSoundEls() {
+  if (!IS_IOS) return;
+  Object.keys(SOUNDS).forEach(key => {
+    const el = getSoundEl(key);
+    if (!el) return;
+    el.muted = true;
+    const done = () => { try { el.pause(); el.currentTime = 0; } catch (e) {} el.muted = false; };
+    try { const pr = el.play(); if (pr && pr.then) pr.then(done, done); else done(); } catch (e) { done(); }
+  });
+}
+
+async function playViaElement(key) {
+  const el = getSoundEl(key);
+  if (!el) return false;
+  try { el.muted = false; el.currentTime = 0; await el.play(); return true; } catch (e) { return false; }
+}
 
 function loadSound(key) {
   if (!SOUNDS[key] || !audioCtx) return Promise.resolve(null);
