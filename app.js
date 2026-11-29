@@ -416,12 +416,16 @@ function setMute(m) {
 
 async function beep() {
   if (muted) return;
-  if (IS_IOS && await playViaElement($('sndStyle').value)) return;   // iPhone: ưu tiên thẻ <audio>
+  if (IS_IOS) {   // iPhone: ưu tiên thẻ <audio>
+    const ok = await playViaElement($('sndStyle').value);
+    dbg('âm báo: thẻ audio ' + (ok ? 'đã phát' : 'lỗi ' + lastElErr));
+    if (ok) return;
+  }
   if (!createAudioContextIfNeeded()) return;
   if (audioCtx.state !== 'running') await recoverAudioOutput();
   const v = 1; // Âm lượng do thiết bị điều khiển
   const style = $('sndStyle').value;
-  if (await playSound(style, v)) return;
+  if (await playSound(style, v)) { dbg('âm báo: Web Audio'); return; }
   // Dự phòng khi không giải mã được file
   if (style === 'welcome') speak(v); else { tone(784, 0, 1.2, 'sine', 0.35 * v); tone(988, 0.35, 1.4, 'sine', 0.35 * v); }
 }
@@ -435,6 +439,7 @@ const sndBuf = {}, sndPromise = {};   // khóa -> AudioBuffer đã giải mã
    còn thẻ <audio> đi đường phát media thông thường nên thường to hơn. Web Audio vẫn là dự phòng. */
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const sndEl = {};   // khóa -> thẻ <audio>
+let dbg = () => {}, lastElErr = '';   // dbg chỉ hoạt động khi mở trang với #debug
 
 function getSoundEl(key) {
   if (!SOUNDS[key]) return null;
@@ -465,7 +470,7 @@ function unlockSoundEls() {
 async function playViaElement(key) {
   const el = getSoundEl(key);
   if (!el) return false;
-  try { el.muted = false; el.currentTime = 0; await el.play(); return true; } catch (e) { return false; }
+  try { el.muted = false; el.currentTime = 0; await el.play(); return true; } catch (e) { lastElErr = (e && e.name) || String(e); return false; }
 }
 
 function loadSound(key) {
@@ -989,3 +994,64 @@ $('btnRetryAi').onclick = () => {
 };
 
 if (!window.APP_SOUNDS) setStatus('Thiếu file sounds.js nên không có âm báo. Hãy upload đủ 3 file.', '#ffb84d');
+
+/* ===== Chẩn đoán âm thanh: mở trang với #debug (ví dụ giam-sat-camera.html#debug) ===== */
+(function () {
+  if (location.hash !== '#debug') return;
+  const box = document.createElement('div');
+  box.style.cssText = 'margin:10px 0;padding:10px;background:#000;color:#7CFC00;border-radius:8px;font:11px/1.45 monospace';
+  const btns = document.createElement('div');
+  const out = document.createElement('div');
+  out.style.cssText = 'white-space:pre-wrap;word-break:break-all;margin-top:8px;max-height:260px;overflow:auto';
+  box.append(btns, out);
+  document.body.insertBefore(box, $('saver'));
+  const lines = [], t0 = Date.now();
+  dbg = msg => {
+    lines.push(((Date.now() - t0) / 1000).toFixed(1) + 's ' + msg);
+    if (lines.length > 80) lines.shift();
+    out.textContent = lines.join('\n');
+    out.scrollTop = out.scrollHeight;
+  };
+  const as = navigator.audioSession;
+  const info = () => [
+    'ctx=' + (audioCtx ? audioCtx.state : 'chưa tạo'),
+    'sess.type=' + (as ? as.type : 'không có'),
+    'sess.state=' + (as ? as.state : '-'),
+    'vis=' + document.visibilityState,
+    'cam=' + (stream ? (stream.getVideoTracks()[0].muted ? 'muted' : 'chạy') : 'tắt')
+  ].join(' ');
+  dbg('build 87-debug | ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, ''));
+  dbg(info());
+  let last = '';
+  setInterval(() => { try { const t = info(); if (t !== last) { last = t; dbg(t); } } catch (e) {} }, 1000);
+  try { if (as) as.addEventListener('statechange', () => dbg('audioSession statechange: ' + as.state)); } catch (e) {}
+  const add = (label, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label;
+    b.style.cssText = 'background:#333;font-size:12px;padding:8px 10px;margin:2px';
+    b.onclick = async () => { try { await fn(); } catch (e) { dbg('lỗi: ' + (e && e.message || e)); } };
+    btns.appendChild(b);
+  };
+  const setType = t => () => { if (!as) return dbg('máy không có audioSession'); as.type = t; dbg('đặt type=' + t + ' → ' + as.type); };
+  add('1 Web Audio', async () => {
+    createAudioContextIfNeeded(); await recoverAudioOutput();
+    const ok = await playSound($('sndStyle').value, 1);
+    dbg('Web Audio: ' + (ok ? 'đã phát' : 'không phát được'));
+  });
+  add('2 Thẻ audio', async () => {
+    const ok = await playViaElement($('sndStyle').value);
+    dbg('Thẻ audio: ' + (ok ? 'đã phát' : 'lỗi ' + lastElErr));
+  });
+  add('type=playback', setType('playback'));
+  add('type=play-and-record', setType('play-and-record'));
+  add('type=auto', setType('auto'));
+  add('Reset kênh', async () => { await recoverAudioOutput(true); dbg('đã suspend + resume'); });
+  add('Tạo lại AudioContext', async () => {
+    if (audioCtx) { try { await audioCtx.close(); } catch (e) {} }
+    audioCtx = null;
+    Object.keys(sndBuf).forEach(k => delete sndBuf[k]);
+    Object.keys(sndPromise).forEach(k => delete sndPromise[k]);
+    createAudioContextIfNeeded(); await recoverAudioOutput();
+    dbg('đã tạo lại AudioContext: ' + (audioCtx ? audioCtx.state : 'thất bại'));
+  });
+})();
