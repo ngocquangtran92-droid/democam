@@ -242,6 +242,7 @@ function resetCameraState() {
   stream = null;
   try { video.pause(); } catch (e) {}
   video.srcObject = null;
+  video.style.visibility = '';
   stage.classList.remove('camera-on');
   prev = null;
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
@@ -554,6 +555,7 @@ let saverOn = false, idleTimer = null;
 function enterSaver() {
   if (!stream) return;
   saverOn = true;
+  video.style.visibility = 'hidden';
   clearTimeout(idleTimer);
   $('saver').style.display = 'flex';
   document.documentElement.style.overflow = 'hidden';   // khóa cuộn trang phía sau lớp đen
@@ -561,6 +563,7 @@ function enterSaver() {
 }
 function exitSaver() {
   saverOn = false;
+  video.style.visibility = '';
   $('saver').style.display = 'none';
   document.documentElement.style.overflow = '';
   document.body.style.overflow = '';
