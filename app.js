@@ -209,9 +209,8 @@ function createAudioContextIfNeeded() {
   return audioCtx;
 }
 
-let audioTypeOverride = null;   // chỉ đặt giá trị khi chạy thử #debug
 function setPlaybackAudioSession() {
-  try { if (navigator.audioSession && 'type' in navigator.audioSession) navigator.audioSession.type = audioTypeOverride || 'playback'; } catch (e) {}
+  try { if (navigator.audioSession && 'type' in navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
 }
 
 async function recoverAudioOutput(restartRunning = false) {
@@ -243,7 +242,6 @@ function resetCameraState() {
   stream = null;
   try { video.pause(); } catch (e) {}
   video.srcObject = null;
-  video.style.visibility = '';
   stage.classList.remove('camera-on');
   prev = null;
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
@@ -259,7 +257,6 @@ async function start() {
   resetCameraState();
   try {
     // Khởi tạo/đánh thức bộ phát trong thao tác chạm, trước khi mở camera.
-    unlockSoundEls();   // phải chạy trước mọi await để còn nằm trong thao tác chạm
     if ($('sndStyle').value === 'welcome' && !SOUNDS.welcome) unlockSpeech();
     await prepareAudioOutput();
     const vc = { width: { ideal: 1280 }, height: { ideal: 720 } };
@@ -294,8 +291,6 @@ async function start() {
     $('btnStart').style.display = 'none'; $('btnStop').style.display = '';
     setStatus(motionOnlyFallback ? 'Đang giám sát chuyển động (AI chưa sẵn sàng)' : 'Đang giám sát...', motionOnlyFallback ? '#ffb84d' : '#35c46a');
     timer = setInterval(tick, eco ? 500 : 250);   // tiết kiệm pin: kiểm tra 2 lần/giây thay vì 4
-    // iOS đổi kênh âm sau khi camera bật làm âm báo nhỏ: khởi động lại kênh phát (giống lúc quay lại app) để âm báo to lại
-    [400, 1500].forEach(ms => setTimeout(() => { if (stream) recoverAudioOutput(true); }, ms));
     if ($('chkPerson').checked && !model) setTimeout(() => { if (stream && $('chkPerson').checked) loadModel(); }, 100);
   } catch (e) {
     resetCameraState();
@@ -417,16 +412,11 @@ function setMute(m) {
 
 async function beep() {
   if (muted) return;
-  if (IS_IOS) {   // iPhone: ưu tiên thẻ <audio>
-    const ok = await playViaElement($('sndStyle').value);
-    dbg('âm báo: thẻ audio ' + (ok ? 'đã phát' : 'lỗi ' + lastElErr));
-    if (ok) return;
-  }
   if (!createAudioContextIfNeeded()) return;
   if (audioCtx.state !== 'running') await recoverAudioOutput();
   const v = 1; // Âm lượng do thiết bị điều khiển
   const style = $('sndStyle').value;
-  if (await playSound(style, v)) { dbg('âm báo: Web Audio'); return; }
+  if (await playSound(style, v)) return;
   // Dự phòng khi không giải mã được file
   if (style === 'welcome') speak(v); else { tone(784, 0, 1.2, 'sine', 0.35 * v); tone(988, 0.35, 1.4, 'sine', 0.35 * v); }
 }
@@ -435,44 +425,6 @@ async function beep() {
    và chạy giống nhau trên mọi máy, kể cả khi mất mạng. */
 const SOUNDS = window.APP_SOUNDS || {};   // lấy từ file sounds.js
 const sndBuf = {}, sndPromise = {};   // khóa -> AudioBuffer đã giải mã
-
-/* iPhone: phát âm báo bằng thẻ <audio> thay vì Web Audio. Khi camera bật, iOS làm âm Web Audio nhỏ đi,
-   còn thẻ <audio> đi đường phát media thông thường nên thường to hơn. Web Audio vẫn là dự phòng. */
-const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const sndEl = {};   // khóa -> thẻ <audio>
-let dbg = () => {}, lastElErr = '';   // dbg chỉ hoạt động khi mở trang với #debug
-
-function getSoundEl(key) {
-  if (!SOUNDS[key]) return null;
-  if (!sndEl[key]) {
-    try {
-      const bin = atob(SOUNDS[key]), bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const el = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' })));
-      el.preload = 'auto';
-      sndEl[key] = el;
-    } catch (e) { return null; }
-  }
-  return sndEl[key];
-}
-
-// Gọi ngay trong thao tác chạm (trước mọi await): phát tắt tiếng rồi dừng để iOS cho phép phát lại sau này mà không cần chạm
-function unlockSoundEls() {
-  if (!IS_IOS) return;
-  Object.keys(SOUNDS).forEach(key => {
-    const el = getSoundEl(key);
-    if (!el) return;
-    el.muted = true;
-    const done = () => { try { el.pause(); el.currentTime = 0; } catch (e) {} el.muted = false; };
-    try { const pr = el.play(); if (pr && pr.then) pr.then(done, done); else done(); } catch (e) { done(); }
-  });
-}
-
-async function playViaElement(key) {
-  const el = getSoundEl(key);
-  if (!el) return false;
-  try { el.muted = false; el.currentTime = 0; await el.play(); return true; } catch (e) { lastElErr = (e && e.name) || String(e); return false; }
-}
 
 function loadSound(key) {
   if (!SOUNDS[key] || !audioCtx) return Promise.resolve(null);
@@ -602,7 +554,6 @@ let saverOn = false, idleTimer = null;
 function enterSaver() {
   if (!stream) return;
   saverOn = true;
-  video.style.visibility = 'hidden';
   clearTimeout(idleTimer);
   $('saver').style.display = 'flex';
   document.documentElement.style.overflow = 'hidden';   // khóa cuộn trang phía sau lớp đen
@@ -610,7 +561,6 @@ function enterSaver() {
 }
 function exitSaver() {
   saverOn = false;
-  video.style.visibility = '';
   $('saver').style.display = 'none';
   document.documentElement.style.overflow = '';
   document.body.style.overflow = '';
@@ -995,127 +945,3 @@ $('btnRetryAi').onclick = () => {
 };
 
 if (!window.APP_SOUNDS) setStatus('Thiếu file sounds.js nên không có âm báo. Hãy upload đủ 3 file.', '#ffb84d');
-
-/* ===== Chẩn đoán âm thanh: mở trang với #debug (ví dụ giam-sat-camera.html#debug) ===== */
-(function () {
-  if (location.hash !== '#debug') return;
-  const box = document.createElement('div');
-  box.style.cssText = 'margin:10px 0;padding:10px;background:#000;color:#7CFC00;border-radius:8px;font:11px/1.45 monospace';
-  const btns = document.createElement('div');
-  const out = document.createElement('div');
-  out.style.cssText = 'white-space:pre-wrap;word-break:break-all;margin-top:8px;max-height:260px;overflow:auto';
-  box.append(btns, out);
-  document.body.insertBefore(box, $('saver'));
-  const lines = [], t0 = Date.now();
-  dbg = msg => {
-    lines.push(((Date.now() - t0) / 1000).toFixed(1) + 's ' + msg);
-    if (lines.length > 80) lines.shift();
-    out.textContent = lines.join('\n');
-    out.scrollTop = out.scrollHeight;
-  };
-  const as = navigator.audioSession;
-  const info = () => [
-    'ctx=' + (audioCtx ? audioCtx.state : 'chưa tạo'),
-    'sess.type=' + (as ? as.type : 'không có'),
-    'sess.state=' + (as ? as.state : '-'),
-    'vis=' + document.visibilityState,
-    'cam=' + (stream ? (stream.getVideoTracks()[0].muted ? 'muted' : 'chạy') : 'tắt')
-  ].join(' ');
-  dbg('build 89-debug | ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, ''));
-  dbg(info());
-  let last = '';
-  setInterval(() => { try { const t = info(); if (t !== last) { last = t; dbg(t); } } catch (e) {} }, 1000);
-  try { if (as) as.addEventListener('statechange', () => dbg('audioSession statechange: ' + as.state)); } catch (e) {}
-  const add = (label, fn) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.textContent = label;
-    b.style.cssText = 'background:#333;font-size:12px;padding:8px 10px;margin:2px';
-    b.onclick = async () => { try { await fn(); } catch (e) { dbg('lỗi: ' + (e && e.message || e)); } };
-    btns.appendChild(b);
-  };
-  const setType = t => () => { if (!as) return dbg('máy không có audioSession'); as.type = t; dbg('đặt type=' + t + ' → ' + as.type); };
-  add('1 Web Audio', async () => {
-    createAudioContextIfNeeded(); await recoverAudioOutput();
-    const ok = await playSound($('sndStyle').value, 1);
-    dbg('Web Audio: ' + (ok ? 'đã phát' : 'không phát được'));
-  });
-  add('2 Thẻ audio', async () => {
-    const ok = await playViaElement($('sndStyle').value);
-    dbg('Thẻ audio: ' + (ok ? 'đã phát' : 'lỗi ' + lastElErr));
-  });
-  add('type=playback', setType('playback'));
-  add('type=play-and-record', setType('play-and-record'));
-  add('type=auto', setType('auto'));
-  add('Reset kênh', async () => { await recoverAudioOutput(true); dbg('đã suspend + resume'); });
-  const recreateCtx = async () => {
-    if (audioCtx) { try { await audioCtx.close(); } catch (e) {} }
-    audioCtx = null;
-    Object.keys(sndBuf).forEach(k => delete sndBuf[k]);
-    Object.keys(sndPromise).forEach(k => delete sndPromise[k]);
-    createAudioContextIfNeeded(); await recoverAudioOutput();
-    dbg('đã tạo lại AudioContext: ' + (audioCtx ? audioCtx.state : 'thất bại'));
-  };
-  add('Tạo lại AudioContext', recreateCtx);
-
-  // Mỗi bước đều khởi động lại camera trước (cùng điều kiện ban đầu), rồi thử một cách phát khác nhau.
-  // Người nghe ghi lại bước nào tiếng ra LOA DƯỚI / to.
-  add('▶ CHẠY THỬ TỰ ĐỘNG', async () => {
-    if (!stream) return dbg('HÃY BẬT CAMERA TRƯỚC rồi bấm lại nút này');
-    const key = $('sndStyle').value;
-    const wait = ms => new Promise(r => setTimeout(r, ms));
-    const el = async () => { const ok = await playViaElement(key); dbg('   -> thẻ audio ' + (ok ? 'đã phát' : 'lỗi ' + lastElErr)); };
-    const fresh = async ov => { audioTypeOverride = ov; await start(); await wait(2500); };
-    const steps = [
-      ['Mốc: bật lại camera như bình thường -> thẻ audio', async () => { await fresh(null); await el(); }],
-      ['Không ép audioSession.type (auto) trước khi bật camera -> thẻ audio', async () => { await fresh('auto'); await el(); }],
-      ['type=play-and-record trước khi bật camera -> thẻ audio', async () => { await fresh('play-and-record'); await el(); }],
-      ['Tạm dừng rồi phát lại video xem trước -> thẻ audio', async () => {
-        await fresh(null); video.pause(); await video.play(); await wait(500); await el();
-      }],
-      ['Bật tiếng video xem trước (muted=false), phát lại -> thẻ audio', async () => {
-        await fresh(null); video.muted = false; video.pause(); await video.play(); await wait(500); await el(); video.muted = true;
-      }],
-      ['Phát âm báo bằng thẻ <video> ẩn', async () => {
-        await fresh(null);
-        const e = getSoundEl(key);
-        if (!e) return dbg('   không có file âm');
-        const v = document.createElement('video');
-        v.setAttribute('playsinline', ''); v.playsInline = true; v.src = e.src;
-        v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
-        document.body.appendChild(v);
-        try { await v.play(); dbg('   -> thẻ video đã phát'); } catch (err) { dbg('   -> thẻ video lỗi ' + (err && err.name)); }
-        setTimeout(() => v.remove(), 8000);
-      }],
-      ['Web Audio -> MediaStream -> thẻ audio srcObject', async () => {
-        await fresh(null);
-        createAudioContextIfNeeded(); await recoverAudioOutput();
-        const dest = audioCtx.createMediaStreamDestination();
-        const a = document.createElement('audio');
-        a.setAttribute('playsinline', ''); a.srcObject = dest.stream; document.body.appendChild(a);
-        try { await a.play(); } catch (err) { dbg('   audio srcObject lỗi ' + (err && err.name)); }
-        const buf = await loadSound(key);
-        if (!buf) return dbg('   không giải mã được file âm');
-        const src = audioCtx.createBufferSource(); src.buffer = buf; src.connect(dest); src.start();
-        dbg('   -> đã phát qua MediaStream');
-        setTimeout(() => a.remove(), 8000);
-      }],
-      ['Đọc bằng speechSynthesis "Kính chào quý khách"', async () => {
-        await fresh(null);
-        if (!('speechSynthesis' in window)) return dbg('   không có speechSynthesis');
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance('Kính chào quý khách');
-        u.lang = 'vi-VN'; if (viVoice) u.voice = viVoice; u.volume = 1;
-        speechSynthesis.speak(u);
-        dbg('   -> đã gọi speechSynthesis (giọng: ' + (viVoice ? viVoice.name : 'mặc định') + ')');
-      }]
-    ];
-    for (let n = 0; n < steps.length; n++) {
-      dbg('=== BƯỚC ' + (n + 1) + '/' + steps.length + ': ' + steps[n][0]);
-      try { await steps[n][1](); } catch (e) { dbg('   lỗi: ' + (e && e.message || e)); }
-      dbg('   ' + info());
-      await wait(5000);
-    }
-    audioTypeOverride = null;
-    dbg('=== XONG. Cho mình biết các bước tiếng ra LOA DƯỚI hoặc nghe TO.');
-  });
-})();
