@@ -1,7 +1,7 @@
 {
   "name": "GuardDog AI Cam",
   "short_name": "GuardDog",
-  "start_url": "./guarddog.html",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0d1b34",
