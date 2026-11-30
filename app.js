@@ -14,7 +14,7 @@ const UI_EN = {
   'Lật ngang hình (tự bật với camera trước)':'Mirror image (automatic for front camera)',
   'Tự chuyển sang màn hình đen sau 30 giây không chạm':'Switch to black screen after 30 seconds of inactivity',
   '🔋 Tiết kiệm pin: TẮT':'🔋 Battery saver: OFF', '🔋 Tiết kiệm pin: BẬT':'🔋 Battery saver: ON',
-  'Giảm số khung hình camera và kiểm tra thưa hơn. Báo có thể trễ thêm khoảng nửa giây đến một giây.':'Reduces camera frame rate and checks less often. Alerts may be delayed by about 0.5 to 1 second.',
+  'Giảm số khung hình, hạ độ nét camera (640×480) và kiểm tra thưa hơn. Ảnh chụp khi báo sẽ nhỏ hơn. Báo có thể trễ thêm khoảng nửa giây đến một giây.':'Reduces camera frame rate and resolution (640×480) and checks less often. Alert photos will be smaller. Alerts may be delayed by about 0.5 to 1 second.',
   'Vùng giám sát':'Monitoring Zones', '➕ Vẽ vùng canh':'➕ Draw monitoring zone', '🚫 Vẽ vùng bỏ qua':'🚫 Draw exclusion zone',
   '↩ Xóa vùng cuối':'↩ Undo last zone', '🗑 Xóa hết':'🗑 Clear all',
   'Bật camera, bấm một nút vẽ rồi kéo ngón tay trên hình để khoanh vùng. Có vùng canh (xanh) thì chỉ canh trong vùng đó. Vùng bỏ qua (đỏ) dùng cho TV, gương, đường đi ngoài cổng.':'Turn on the camera, choose a drawing mode, then drag on the image to mark an area. If a green monitoring zone exists, only that area is monitored. Use red exclusion zones for TVs, mirrors, or areas outside the gate.',
@@ -261,7 +261,10 @@ async function start() {
     await prepareAudioOutput();
     const vc = { width: { ideal: 1280 }, height: { ideal: 720 } };
     if (deviceId) vc.deviceId = { exact: deviceId }; else vc.facingMode = facing;
-    if (eco) vc.frameRate = { ideal: 10 };      // tiết kiệm pin: khoảng 10 khung hình/giây
+    if (eco) {                                  // tiết kiệm pin: hình nhỏ hơn và khoảng 10 khung hình/giây
+      vc.width = { ideal: 640 }; vc.height = { ideal: 480 };
+      vc.frameRate = { ideal: 10 };
+    }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: vc, audio: false });
     } catch (e1) {
