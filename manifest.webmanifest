@@ -1,7 +1,7 @@
 {
   "name": "GuardDog AI Cam",
   "short_name": "GuardDog",
-  "start_url": "./giam-sat-camera.html",
+  "start_url": "./guarddog.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0d1b34",
