@@ -32,7 +32,7 @@ const UI_EN = {
   'Số ảnh giữ lại:':'Snapshots to keep:', '(ảnh cũ nhất bị đè khi vượt)':'(oldest are removed when the limit is exceeded)',
   '⚙ Khác':'⚙ Other', 'Thông tin ứng dụng':'App information',
   'Ứng dụng: GuardDog AI Cam':'App: GuardDog AI Cam',
-  'Tác giả: Chưa cập nhật':'Author: Not provided', 'Mẹo: cắm sạc, đặt máy cố định, giữ màn hình sáng. Trang cần chạy trên HTTPS. Cài đặt và vùng giám sát được tự lưu trên máy này.':'Tip: plug in the device, keep it steady, and keep the screen on. This page requires HTTPS. Settings and monitoring zones are saved on this device.',
+  'Tác giả: Chưa cập nhật':'Author: Not provided', 'Download hiệu ứng âm thanh miễn phí:':'Download free sound effects:', '(Tiếng Động chấm Com)':'(“Tiếng Động” dot Com)', 'Mẹo: cắm sạc, đặt máy cố định, giữ màn hình sáng. Trang cần chạy trên HTTPS. Cài đặt và vùng giám sát được tự lưu trên máy này.':'Tip: plug in the device, keep it steady, and keep the screen on. This page requires HTTPS. Settings and monitoring zones are saved on this device.',
   '♻ Đặt lại toàn bộ cài đặt':'♻ Reset all settings', 'Xóa mọi cài đặt và vùng giám sát đã lưu rồi tải lại trang. Ảnh chụp đang hiện trên trang cũng mất.':'Deletes saved settings and monitoring zones, then reloads the page. Visible snapshots will also be lost.',
   'Đang giám sát':'Monitoring', 'Chạm vào màn hình để thoát':'Tap the screen to exit', 'Giảm':'Decrease', 'Tăng':'Increase',
   'Giao diện sáng hoặc tối':'Light or dark theme', 'Chế độ tiết kiệm pin':'Battery saver', 'Bật/tắt âm thanh':'Toggle sound',
@@ -48,7 +48,7 @@ Object.assign(UI_EN, {
   'Đang giám sát chuyển động (AI chưa sẵn sàng)':'Monitoring motion only (AI unavailable)',
   'Xóa toàn bộ cài đặt và vùng giám sát đã lưu?':'Delete all saved settings and monitoring zones?',
   'Tải lại trang sẽ xóa các ảnh chụp đang hiển thị. Tiếp tục?':'Reloading will clear the snapshots currently shown. Continue?',
-  'Thiếu file sounds.js nên không có âm báo. Hãy upload đủ 3 file.':'sounds.js is missing, so alerts have no sound. Upload all three files.',
+  'Thiếu file sounds.js nên không có âm báo. Hãy upload file sounds.js lên cùng thư mục với index.html.':'sounds.js is missing, so alerts have no sound. Upload sounds.js to the same folder as index.html.',
   'Rung (thiết bị/trình duyệt này không hỗ trợ, iPhone không có)':'Vibration (not supported by this device/browser; unavailable on iPhone)',
   'CANH':'MONITOR', 'BỎ QUA':'IGNORE', 'Chọn ngôn ngữ':'Choose language', 'Tiếng Việt':'Vietnamese'
 });
@@ -947,4 +947,4 @@ $('btnRetryAi').onclick = () => {
   if (!model) loadModel();
 };
 
-if (!window.APP_SOUNDS) setStatus('Thiếu file sounds.js nên không có âm báo. Hãy upload đủ 3 file.', '#ffb84d');
+if (!window.APP_SOUNDS) setStatus('Thiếu file sounds.js nên không có âm báo. Hãy upload file sounds.js lên cùng thư mục với index.html.', '#ffb84d');
