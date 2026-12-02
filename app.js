@@ -32,7 +32,7 @@ const UI_EN = {
   'Số ảnh giữ lại:':'Snapshots to keep:', '(ảnh cũ nhất bị đè khi vượt)':'(oldest are removed when the limit is exceeded)',
   '⚙ Khác':'⚙ Other', 'Thông tin ứng dụng':'App information',
   'Ứng dụng: GuardDog AI Cam':'App: GuardDog AI Cam',
-  'Tác giả: Chưa cập nhật':'Author: Not provided', 'Download hiệu ứng âm thanh miễn phí:':'Download free sound effects:', '(Tiếng Động chấm Com)':'(“Tiếng Động” dot Com)', 'Mẹo: cắm sạc, đặt máy cố định, giữ màn hình sáng. Trang cần chạy trên HTTPS. Cài đặt và vùng giám sát được tự lưu trên máy này.':'Tip: plug in the device, keep it steady, and keep the screen on. This page requires HTTPS. Settings and monitoring zones are saved on this device.',
+  'Tác giả: Chưa cập nhật':'Author: Not provided', 'Camera bị ngắt khi chạy nền, đang mở lại...':'Camera was interrupted in the background, reopening...', 'Download hiệu ứng âm thanh miễn phí:':'Download free sound effects:', '(Tiếng Động chấm Com)':'(“Tiếng Động” dot Com)', 'Mẹo: cắm sạc, đặt máy cố định, giữ màn hình sáng. Trang cần chạy trên HTTPS. Cài đặt và vùng giám sát được tự lưu trên máy này.':'Tip: plug in the device, keep it steady, and keep the screen on. This page requires HTTPS. Settings and monitoring zones are saved on this device.',
   '♻ Đặt lại toàn bộ cài đặt':'♻ Reset all settings', 'Xóa mọi cài đặt và vùng giám sát đã lưu rồi tải lại trang. Ảnh chụp đang hiện trên trang cũng mất.':'Deletes saved settings and monitoring zones, then reloads the page. Visible snapshots will also be lost.',
   'Đang giám sát':'Monitoring', 'Chạm vào màn hình để thoát':'Tap the screen to exit', 'Giảm':'Decrease', 'Tăng':'Increase',
   'Giao diện sáng hoặc tối':'Light or dark theme', 'Chế độ tiết kiệm pin':'Battery saver', 'Bật/tắt âm thanh':'Toggle sound',
@@ -617,6 +617,14 @@ function scheduleAudioRecoveryAfterReturn() {
   audioReturnTimer = setTimeout(async () => {
     audioReturnTimer = null;
     if (document.visibilityState !== 'visible' || !stream) return;
+    // Hệ điều hành có thể đã tự ngắt camera khi app chạy nền lâu (cả iOS lẫn Android).
+    // Nếu vậy, mở lại camera từ đầu thay vì để app đứng im mà không báo gì.
+    const t = stream.getVideoTracks()[0];
+    if (!t || t.readyState === 'ended' || video.videoWidth === 0) {
+      setStatus('Camera bị ngắt khi chạy nền, đang mở lại...', '#ffb84d');
+      try { await start(); } catch (e) {}
+      return;
+    }
     await recoverAudioOutput(true);
     if ('wakeLock' in navigator) {
       try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
