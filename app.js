@@ -114,7 +114,7 @@ const sctx = small.getContext('2d', { willReadFrequently: true });
 let stream = null, timer = null, prev = null, facing = 'environment';
 let model = null, loadingModel = false, detecting = false;
 let lastAlert = 0, wakeLock = null, audioCtx = null;
-let lastVideoTime = -1, staleTicks = 0, restoringCamera = false;   // phát hiện camera bị treo (video đứng khung, không chết hẳn)
+let lastRawDiffSum = -1, staleTicks = 0, restoringCamera = false;   // phát hiện camera đứng khung (ảnh trùng khít tuyệt đối nhiều lần liên tiếp)
 
 function renderLastAlertTime() {
   const el = $('slast');
@@ -250,7 +250,7 @@ function resetCameraState() {
   stage.classList.remove('alert');
   $('btnStart').style.display = '';
   $('btnStop').style.display = 'none';
-  lastVideoTime = -1; staleTicks = 0;
+  lastRawDiffSum = -1; staleTicks = 0;
   updateStartButton();
 }
 
@@ -315,10 +315,17 @@ function motionRatio() {
   sctx.drawImage(video, 0, 0, W, H);
   const d = sctx.getImageData(0, 0, W, H).data;
   const gray = grayBufs[grayIdx];            // dùng lại 2 bộ đệm, không tạo mảng mới mỗi lần
-  for (let i = 0, j = 0; i < d.length; i += 4, j++) gray[j] = (d[i] * 77 + d[i+1] * 150 + d[i+2] * 29) >> 8;
-  let changed = 0;
-  if (prev) for (let j = 0; j < gray.length; j++) if (mask[j] && Math.abs(gray[j] - prev[j]) > 25) changed++;
+  let changed = 0, rawDiffSum = 0;
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+    gray[j] = (d[i] * 77 + d[i+1] * 150 + d[i+2] * 29) >> 8;
+    if (prev) {
+      const diff = Math.abs(gray[j] - prev[j]);
+      if (mask[j] && diff > 25) changed++;
+      rawDiffSum += diff;                    // chưa qua ngưỡng: dùng để phát hiện camera đứng khung
+    }
+  }
   const ratio = prev && maskCount ? changed / maskCount * 100 : 0;
+  lastRawDiffSum = prev ? rawDiffSum : -1;
   prev = gray;
   grayIdx ^= 1;
   return ratio;
@@ -328,19 +335,21 @@ let grayIdx = 0, lastDetect = 0, detectErrors = 0;
 
 async function tick() {
   if (!stream || video.readyState < 2 || detecting) return;
-  // Camera có thể đứng khung (vẫn báo "còn sống") khi app chạy nền lâu rồi quay lại.
-  // Phát hiện bằng cách xem đồng hồ phát của video có còn nhích lên không.
-  if (document.visibilityState === 'visible') {
-    if (video.currentTime === lastVideoTime) {
-      if (++staleTicks >= 6 && !restoringCamera) {   // không nhích khung khoảng 1.5-3 giây liền
-        restoringCamera = true;
-        setStatus('Camera bị treo khi chạy nền, đang mở lại...', '#ffb84d');
-        try { await start(); } catch (e) {} finally { restoringCamera = false; }
-        return;
-      }
-    } else { staleTicks = 0; lastVideoTime = video.currentTime; }
-  }
   const ratio = motionRatio();
+
+  // Camera có thể đứng khung (giữ đúng 1 ảnh) dù API vẫn báo "còn sống", ví dụ sau khi
+  // app chạy nền lâu. Cảm biến camera thật luôn có nhiễu nhỏ, nên 2 khung hình trùng
+  // khít tuyệt đối (lastRawDiffSum === 0) nhiều lần liên tiếp gần như chỉ xảy ra khi
+  // nguồn hình đã treo, không phải vì cảnh thật sự đứng yên.
+  if (document.visibilityState === 'visible' && lastRawDiffSum === 0) {
+    if (++staleTicks >= 4 && !restoringCamera) {   // trùng khít liên tục khoảng 1-2 giây
+      restoringCamera = true;
+      setStatus('Camera bị treo khi chạy nền, đang mở lại...', '#ffb84d');
+      try { await start(); } catch (e) {} finally { restoringCamera = false; }
+      return;
+    }
+  } else { staleTicks = 0; }
+
   const thr = Number($('sens').value);
   if (ratio < thr) { box.style.display = 'none'; stage.classList.remove('alert'); setStatus('Yên tĩnh (' + ratio.toFixed(2) + '%)', '#35c46a'); return; }
 
