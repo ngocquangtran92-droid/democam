@@ -46,9 +46,13 @@
       font-size: 11px;
       padding: 4px 10px;
       border-radius: 999px;
+      background: rgba(148, 163, 184, 0.15);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .badge.active {
       background: rgba(56, 189, 248, 0.15);
       color: var(--accent);
-      font-weight: 600;
     }
     .gauge-wrap {
       position: relative;
@@ -78,6 +82,11 @@
       font-weight: 800;
       line-height: 1.1;
       font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      transition: color 0.3s ease;
+    }
+    .main-val.measured {
+      color: var(--text);
     }
     .unit-label {
       font-size: 14px;
@@ -136,6 +145,7 @@
       transition: 0.2s;
     }
     .btn-primary:active { transform: scale(0.98); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
     .status {
       margin-top: 12px;
       font-size: 12px;
@@ -149,17 +159,17 @@
   <div class="app">
     <div class="header">
       <div class="title">Barometer Web</div>
-      <div class="badge" id="sourceBadge">Sẵn sàng</div>
+      <div class="badge" id="sourceBadge">Chưa đo</div>
     </div>
 
     <div class="gauge-wrap">
       <svg class="gauge" viewBox="0 0 240 140">
         <path d="M 20 125 A 100 100 0 0 1 220 125" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="16" stroke-linecap="round" />
         <path id="gaugeArc" d="M 20 125 A 100 100 0 0 1 220 125" fill="none" stroke="#38bdf8" stroke-width="16" stroke-linecap="round"
-              stroke-dasharray="314.16" stroke-dashoffset="157" style="transition: stroke-dashoffset 0.6s ease, stroke 0.4s ease;" />
+              stroke-dasharray="314.16" stroke-dashoffset="314.16" style="transition: stroke-dashoffset 0.6s ease, stroke 0.4s ease;" />
       </svg>
       <div class="value-box">
-        <div class="main-val" id="pressureDisplay">1013.2</div>
+        <div class="main-val" id="pressureDisplay">0.0</div>
         <div class="unit-label" id="unitDisplay">hPa</div>
       </div>
     </div>
@@ -174,7 +184,7 @@
     <div class="grid-info">
       <div class="info-card">
         <div class="info-label">Dự báo xu hướng</div>
-        <div class="info-val" id="weatherTrend">Ổn định</div>
+        <div class="info-val" id="weatherTrend">--</div>
       </div>
       <div class="info-card">
         <div class="info-label">Độ cao ước tính</div>
@@ -191,11 +201,11 @@
     </div>
 
     <button class="btn-primary" id="measureBtn">Đo áp suất ngay</button>
-    <div class="status" id="statusText">Bấm nút trên để đo theo vị trí GPS hiện tại (hoặc cảm biến phần cứng nếu trình duyệt hỗ trợ).</div>
+    <div class="status" id="statusText">Bấm nút trên để bắt đầu đo áp suất khí quyển tại vị trí của bạn.</div>
   </div>
 
   <script>
-    let currentHpa = 1013.25;
+    let currentHpa = null; // Ban đầu chưa có dữ liệu (0)
     let currentUnit = 'hPa';
 
     const pressureDisplay = document.getElementById('pressureDisplay');
@@ -210,6 +220,9 @@
     const measureBtn = document.getElementById('measureBtn');
 
     function formatValue(hpa, unit) {
+      if (hpa === null) {
+        return unit === 'atm' ? '0.0000' : '0.0';
+      }
       switch (unit) {
         case 'mbar': return hpa.toFixed(1);
         case 'mmHg': return (hpa * 0.750062).toFixed(1);
@@ -221,8 +234,11 @@
     function updateUI(hpa, sourceName, seaLevelHpa = 1013.25) {
       currentHpa = hpa;
       pressureDisplay.textContent = formatValue(hpa, currentUnit);
+      pressureDisplay.classList.add('measured');
       unitDisplay.textContent = currentUnit;
+      
       sourceBadge.textContent = sourceName;
+      sourceBadge.classList.add('active');
 
       const minHpa = 960, maxHpa = 1050;
       const clamped = Math.max(minHpa, Math.min(maxHpa, hpa));
@@ -303,7 +319,7 @@
         return;
       }
 
-      statusText.textContent = 'Đang xin quyền vị trí GPS trên iPhone...';
+      statusText.textContent = 'Đang xin quyền vị trí GPS...';
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
           try {
@@ -312,11 +328,11 @@
             statusText.textContent = 'Không lấy được dữ liệu áp suất: ' + err.message;
           } finally {
             measureBtn.disabled = false;
-            measureBtn.textContent = 'Cập nhật lại';
+            measureBtn.textContent = 'Đo lại';
           }
         },
         (err) => {
-          statusText.textContent = 'Vui lòng cho phép truy cập Vị trí (Location) trong Safari để đo.';
+          statusText.textContent = 'Vui lòng cho phép truy cập Vị trí (Location) để đo.';
           measureBtn.disabled = false;
           measureBtn.textContent = 'Thử lại';
         },
