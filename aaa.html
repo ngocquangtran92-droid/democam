@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Barometer - Đo Áp Suất Khí Quyển (hPa)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .app {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .title { font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
+    .badge {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .gauge-wrap {
+      position: relative;
+      width: 240px;
+      height: 150px;
+      margin: 10px auto 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    svg.gauge {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .value-box {
+      text-align: center;
+      z-index: 2;
+      margin-bottom: 6px;
+    }
+    .main-val {
+      font-size: 42px;
+      font-weight: 800;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    .unit-label {
+      font-size: 14px;
+      color: var(--accent);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+    .units-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.6);
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+    }
+    .unit-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 8px 4px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .unit-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+    .grid-info {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .info-card {
+      background: rgba(15, 23, 42, 0.5);
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.04);
+    }
+    .info-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .info-val { font-size: 15px; font-weight: 700; }
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background: var(--accent);
+      color: #0f172a;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn-primary:active { transform: scale(0.98); }
+    .status {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="title">Barometer Web</div>
+      <div class="badge" id="sourceBadge">Sẵn sàng</div>
+    </div>
+
+    <div class="gauge-wrap">
+      <svg class="gauge" viewBox="0 0 240 140">
+        <path d="M 20 125 A 100 100 0 0 1 220 125" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="16" stroke-linecap="round" />
+        <path id="gaugeArc" d="M 20 125 A 100 100 0 0 1 220 125" fill="none" stroke="#38bdf8" stroke-width="16" stroke-linecap="round"
+              stroke-dasharray="314.16" stroke-dashoffset="157" style="transition: stroke-dashoffset 0.6s ease, stroke 0.4s ease;" />
+      </svg>
+      <div class="value-box">
+        <div class="main-val" id="pressureDisplay">1013.2</div>
+        <div class="unit-label" id="unitDisplay">hPa</div>
+      </div>
+    </div>
+
+    <div class="units-bar">
+      <button class="unit-btn active" data-unit="hPa">hPa</button>
+      <button class="unit-btn" data-unit="mbar">mbar</button>
+      <button class="unit-btn" data-unit="mmHg">mmHg</button>
+      <button class="unit-btn" data-unit="atm">atm</button>
+    </div>
+
+    <div class="grid-info">
+      <div class="info-card">
+        <div class="info-label">Dự báo xu hướng</div>
+        <div class="info-val" id="weatherTrend">Ổn định</div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">Độ cao ước tính</div>
+        <div class="info-val" id="altitudeVal">-- m</div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">Áp suất mực biển</div>
+        <div class="info-val" id="seaLevelVal">-- hPa</div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">Cập nhật lúc</div>
+        <div class="info-val" id="timeVal">--:--</div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="measureBtn">Đo áp suất ngay</button>
+    <div class="status" id="statusText">Bấm nút trên để đo theo vị trí GPS hiện tại (hoặc cảm biến phần cứng nếu trình duyệt hỗ trợ).</div>
+  </div>
+
+  <script>
+    let currentHpa = 1013.25;
+    let currentUnit = 'hPa';
+
+    const pressureDisplay = document.getElementById('pressureDisplay');
+    const unitDisplay = document.getElementById('unitDisplay');
+    const gaugeArc = document.getElementById('gaugeArc');
+    const sourceBadge = document.getElementById('sourceBadge');
+    const weatherTrend = document.getElementById('weatherTrend');
+    const altitudeVal = document.getElementById('altitudeVal');
+    const seaLevelVal = document.getElementById('seaLevelVal');
+    const timeVal = document.getElementById('timeVal');
+    const statusText = document.getElementById('statusText');
+    const measureBtn = document.getElementById('measureBtn');
+
+    function formatValue(hpa, unit) {
+      switch (unit) {
+        case 'mbar': return hpa.toFixed(1);
+        case 'mmHg': return (hpa * 0.750062).toFixed(1);
+        case 'atm': return (hpa / 1013.25).toFixed(4);
+        default: return hpa.toFixed(1);
+      }
+    }
+
+    function updateUI(hpa, sourceName, seaLevelHpa = 1013.25) {
+      currentHpa = hpa;
+      pressureDisplay.textContent = formatValue(hpa, currentUnit);
+      unitDisplay.textContent = currentUnit;
+      sourceBadge.textContent = sourceName;
+
+      const minHpa = 960, maxHpa = 1050;
+      const clamped = Math.max(minHpa, Math.min(maxHpa, hpa));
+      const ratio = (clamped - minHpa) / (maxHpa - minHpa);
+      const totalLength = 314.16;
+      gaugeArc.style.strokeDashoffset = totalLength * (1 - ratio);
+
+      if (hpa < 1000) {
+        gaugeArc.style.stroke = '#ef4444';
+        weatherTrend.textContent = 'Áp thấp / Mưa bão';
+      } else if (hpa < 1010) {
+        gaugeArc.style.stroke = '#f59e0b';
+        weatherTrend.textContent = 'Nhiều mây / Thay đổi';
+      } else if (hpa <= 1022) {
+        gaugeArc.style.stroke = '#38bdf8';
+        weatherTrend.textContent = 'Thời tiết ổn định';
+      } else {
+        gaugeArc.style.stroke = '#22c55e';
+        weatherTrend.textContent = 'Áp cao / Trời quang';
+      }
+
+      const altitude = 44330 * (1 - Math.pow(hpa / seaLevelHpa, 1 / 5.255));
+      altitudeVal.textContent = `${Math.round(altitude)} m`;
+      seaLevelVal.textContent = `${seaLevelHpa.toFixed(1)} hPa`;
+
+      const now = new Date();
+      timeVal.textContent = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    document.querySelectorAll('.unit-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.unit-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentUnit = btn.dataset.unit;
+        pressureDisplay.textContent = formatValue(currentHpa, currentUnit);
+        unitDisplay.textContent = currentUnit;
+      });
+    });
+
+    async function fetchWeatherPressure(lat, lon) {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=surface_pressure,pressure_msl`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Lỗi kết nối trạm khí tượng');
+      const data = await res.json();
+      const surfaceHpa = data.current.surface_pressure;
+      const mslHpa = data.current.pressure_msl;
+      updateUI(surfaceHpa, 'GPS Khí tượng', mslHpa);
+      statusText.textContent = `Đã đo tại tọa độ (${lat.toFixed(4)}, ${lon.toFixed(4)}).`;
+    }
+
+    function startMeasurement() {
+      measureBtn.disabled = true;
+      measureBtn.textContent = 'Đang lấy dữ liệu...';
+
+      if ('Barometer' in window) {
+        try {
+          const sensor = new Barometer({ frequency: 1 });
+          sensor.addEventListener('reading', () => {
+            updateUI(sensor.pressure, 'Cảm biến phần cứng');
+            statusText.textContent = 'Đang đọc trực tiếp từ chip áp kế trên máy.';
+            measureBtn.disabled = false;
+            measureBtn.textContent = 'Đang đo trực tiếp';
+          });
+          sensor.addEventListener('error', () => fallbackToGPS());
+          sensor.start();
+          return;
+        } catch (e) {}
+      }
+
+      fallbackToGPS();
+    }
+
+    function fallbackToGPS() {
+      if (!navigator.geolocation) {
+        statusText.textContent = 'Trình duyệt không hỗ trợ định vị GPS.';
+        measureBtn.disabled = false;
+        measureBtn.textContent = 'Thử lại';
+        return;
+      }
+
+      statusText.textContent = 'Đang xin quyền vị trí GPS trên iPhone...';
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            await fetchWeatherPressure(pos.coords.latitude, pos.coords.longitude);
+          } catch (err) {
+            statusText.textContent = 'Không lấy được dữ liệu áp suất: ' + err.message;
+          } finally {
+            measureBtn.disabled = false;
+            measureBtn.textContent = 'Cập nhật lại';
+          }
+        },
+        (err) => {
+          statusText.textContent = 'Vui lòng cho phép truy cập Vị trí (Location) trong Safari để đo.';
+          measureBtn.disabled = false;
+          measureBtn.textContent = 'Thử lại';
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    measureBtn.addEventListener('click', startMeasurement);
+  </script>
+</body>
+</html>
