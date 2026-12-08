@@ -2,345 +2,865 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Barometer - Đo Áp Suất Khí Quyển (hPa)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>iPhone Hardware Web Test</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
+      --bg: #0b0f19;
+      --card: #151c2c;
+      --border: rgba(255, 255, 255, 0.08);
       --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #38bdf8;
-      --good: #22c55e;
-      --warn: #f59e0b;
+      --primary: #38bdf8;
+      --success: #22c55e;
       --danger: #ef4444;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
     body {
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
+      padding: env(safe-area-inset-top, 16px) 16px env(safe-area-inset-bottom, 24px);
     }
-    .app {
-      width: 100%;
-      max-width: 420px;
-      background: var(--card);
-      border-radius: 24px;
-      padding: 24px;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
-      border: 1px solid rgba(255,255,255,0.08);
+    body.lock-scroll {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
     }
-    .header {
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 20px;
+      padding: 12px 0 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
     }
-    .title { font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
-    .badge {
-      font-size: 11px;
+    header h1 {
+      font-size: 19px;
+      font-weight: 700;
+    }
+    .fps-badge {
+      font-size: 12px;
+      font-weight: 700;
       padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Menu Grid */
+    .grid-menu {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .test-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 14px;
+      text-align: left;
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 112px;
+    }
+    .test-card:active {
+      transform: scale(0.97);
+    }
+    .test-card.passed {
+      border-color: rgba(34, 197, 94, 0.6);
+    }
+    .test-card.failed {
+      border-color: rgba(239, 68, 68, 0.6);
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .icon-box {
+      width: 38px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .status-dot {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
       border-radius: 999px;
       background: rgba(148, 163, 184, 0.15);
       color: var(--muted);
+    }
+    .test-card.passed .status-dot {
+      background: rgba(34, 197, 94, 0.18);
+      color: var(--success);
+    }
+    .test-card.failed .status-dot {
+      background: rgba(239, 68, 68, 0.18);
+      color: var(--danger);
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .card-desc {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Panel chi tiết từng bài test */
+    .panel {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      margin-top: 4px;
+    }
+    .panel.active {
+      display: block;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .panel-title {
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .btn {
+      padding: 12px 16px;
+      border: none;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #0b0f19; width: 100%; }
+    .btn-success { background: var(--success); color: #0b0f19; flex: 1; }
+    .btn-danger { background: rgba(239, 68, 68, 0.18); color: var(--danger); flex: 1; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .btn-ghost { background: rgba(255,255,255,0.08); color: var(--text); }
+    .btn-row { display: flex; gap: 10px; margin-top: 14px; }
+
+    /* 1. Fullscreen Color Test */
+    #colorOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #ff0000;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    #colorHint {
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
       font-weight: 600;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
     }
-    .badge.active {
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--accent);
+
+    /* 2. Touch Canvas Fullscreen */
+    #touchOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #090d16;
+      touch-action: none;
     }
-    .gauge-wrap {
+    #touchCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .touch-hud {
+      position: fixed;
+      top: env(safe-area-inset-top, 16px);
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+    .touch-hud button {
+      pointer-events: auto;
+    }
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* 3. Camera */
+    .video-box {
+      width: 100%;
+      aspect-ratio: 3/4;
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
       position: relative;
-      width: 240px;
-      height: 150px;
-      margin: 10px auto 16px;
+      margin-bottom: 12px;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* 4. Mic Visualizer */
+    .meter-wrap {
+      background: #0b0f19;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .meter-bar-bg {
+      width: 100%;
+      height: 22px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+    .meter-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444);
+      transition: width 0.06s linear;
+    }
+
+    /* 5. Speaker Grid */
+    .speaker-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .spk-btn {
+      background: #0b0f19;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 14px 8px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .spk-btn.playing {
+      border-color: var(--primary);
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--primary);
+    }
+
+    /* 6. Gyroscope Level */
+    .gyro-box {
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-end;
+      padding: 12px 0;
     }
-    svg.gauge {
+    .bubble-arena {
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: radial-gradient(circle, rgba(56,189,248,0.08) 0%, rgba(11,15,25,1) 70%);
+      position: relative;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .crosshair {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px dashed rgba(255,255,255,0.25);
+    }
+    .bubble {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--primary);
       position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      overflow: visible;
+      box-shadow: 0 0 15px rgba(56,189,248,0.6);
+      transition: transform 0.05s linear;
     }
-    .value-box {
-      text-align: center;
-      z-index: 2;
-      margin-bottom: 6px;
-    }
-    .main-val {
-      font-size: 42px;
-      font-weight: 800;
-      line-height: 1.1;
-      font-variant-numeric: tabular-nums;
-      color: var(--muted);
-      transition: color 0.3s ease;
-    }
-    .main-val.measured {
-      color: var(--text);
-    }
-    .unit-label {
-      font-size: 14px;
-      color: var(--accent);
-      font-weight: 600;
-      margin-top: 2px;
-    }
-    .units-bar {
+    .axis-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      background: rgba(15, 23, 42, 0.6);
-      padding: 5px;
-      border-radius: 12px;
-      margin-bottom: 18px;
-    }
-    .unit-btn {
-      background: transparent;
-      border: none;
-      color: var(--muted);
-      padding: 8px 4px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: 0.2s;
-    }
-    .unit-btn.active {
-      background: var(--accent);
-      color: #0f172a;
-    }
-    .grid-info {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 18px;
-    }
-    .info-card {
-      background: rgba(15, 23, 42, 0.5);
-      padding: 12px;
-      border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.04);
-    }
-    .info-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-    .info-val { font-size: 15px; font-weight: 700; }
-    .btn-primary {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
       width: 100%;
-      padding: 14px;
-      border: none;
-      border-radius: 14px;
-      background: var(--accent);
-      color: #0f172a;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: 0.2s;
     }
-    .btn-primary:active { transform: scale(0.98); }
-    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
-    .status {
-      margin-top: 12px;
-      font-size: 12px;
-      color: var(--muted);
+    .axis-item {
+      background: #0b0f19;
+      padding: 10px;
+      border-radius: 10px;
       text-align: center;
-      line-height: 1.4;
     }
+    .axis-lbl { font-size: 11px; color: var(--muted); }
+    .axis-val { font-size: 15px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .note { font-size: 12px; color: var(--muted); line-height: 1.45; margin-top: 8px; }
   </style>
 </head>
 <body>
-  <div class="app">
-    <div class="header">
-      <div class="title">Barometer Web</div>
-      <div class="badge" id="sourceBadge">Chưa đo</div>
+  <div class="container">
+    <header>
+      <h1>iPhone Web Diagnostics</h1>
+      <div class="fps-badge" id="fpsBadge">-- FPS</div>
+    </header>
+
+    <!-- Menu chính -->
+    <div class="grid-menu" id="mainMenu">
+      <button class="test-card" id="card-screen" onclick="openTest('screen')">
+        <div class="card-top">
+          <div class="icon-box">RGB</div>
+          <span class="status-dot" id="badge-screen">Chưa test</span>
+        </div>
+        <div>
+          <div class="card-title">Màn hình & Điểm chết</div>
+          <div class="card-desc">Đỏ, Xanh, Trắng, Đen OLED</div>
+        </div>
+      </button>
+
+      <button class="test-card" id="card-touch" onclick="openTest('touch')">
+        <div class="card-top">
+          <div class="icon-box">Touch</div>
+          <span class="status-dot" id="badge-touch">Chưa test</span>
+        </div>
+        <div>
+          <div class="card-title">Cảm ứng đa điểm</div>
+          <div class="card-desc">Vẽ lưới viền & Multi-touch</div>
+        </div>
+      </button>
+
+      <button class="test-card" id="card-camera" onclick="openTest('camera')">
+        <div class="card-top">
+          <div class="icon-box">Cam</div>
+          <span class="status-dot" id="badge-camera">Chưa test</span>
+        </div>
+        <div>
+          <div class="card-title">Camera Trước / Sau</div>
+          <div class="card-desc">Soi đốm bụi & lấy nét</div>
+        </div>
+      </button>
+
+      <button class="test-card" id="card-mic" onclick="openTest('mic')">
+        <div class="card-top">
+          <div class="icon-box">Mic</div>
+          <span class="status-dot" id="badge-mic">Chưa test</span>
+        </div>
+        <div>
+          <div class="card-title">Micro thu âm</div>
+          <div class="card-desc">Đo cường độ âm thanh dB</div>
+        </div>
+      </button>
+
+      <button class="test-card" id="card-speaker" onclick="openTest('speaker')">
+        <div class="card-top">
+          <div class="icon-box">Loa</div>
+          <span class="status-dot" id="badge-speaker">Chưa test</span>
+        </div>
+        <div>
+          <div class="card-title">Loa Stereo & Tần số</div>
+          <div class="card-desc">Test loa trái, phải, trầm bổng</div>
+        </div>
+      </button>
+
+      <button class="test-card" id="card-gyro" onclick="openTest('gyro')">
+        <div class="card-top">
+          <div class="icon-box">Gyro</div>
+          <span class="status-dot" id="badge-gyro">Chưa test</span>
+        </div>
+        <div>
+          <div class="card-title">Cảm biến xoay & Lắc</div>
+          <div class="card-desc">Con quay hồi chuyển 3 trục</div>
+        </div>
+      </button>
     </div>
 
-    <div class="gauge-wrap">
-      <svg class="gauge" viewBox="0 0 240 140">
-        <path d="M 20 125 A 100 100 0 0 1 220 125" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="16" stroke-linecap="round" />
-        <path id="gaugeArc" d="M 20 125 A 100 100 0 0 1 220 125" fill="none" stroke="#38bdf8" stroke-width="16" stroke-linecap="round"
-              stroke-dasharray="314.16" stroke-dashoffset="314.16" style="transition: stroke-dashoffset 0.6s ease, stroke 0.4s ease;" />
-      </svg>
-      <div class="value-box">
-        <div class="main-val" id="pressureDisplay">0.0</div>
-        <div class="unit-label" id="unitDisplay">hPa</div>
+    <!-- 1. Panel Màn hình -->
+    <div class="panel" id="panel-screen">
+      <div class="panel-header">
+        <div class="panel-title">1. Test Màn hình & Điểm chết</div>
+        <button class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
+      </div>
+      <p class="note">Màn hình sẽ chuyển sang chế độ phủ kín toàn bộ màu đơn sắc (Đỏ, Xanh lá, Xanh dương, Trắng, Đen, Xám). Chạm vào màn hình để đổi màu liên tiếp.</p>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="startColorTest()">Bắt đầu phủ màu toàn màn hình</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-danger" onclick="setStatus('screen', false)">LỖI ✕</button>
+        <button class="btn btn-success" onclick="setStatus('screen', true)">ĐẠT ✓</button>
       </div>
     </div>
 
-    <div class="units-bar">
-      <button class="unit-btn active" data-unit="hPa">hPa</button>
-      <button class="unit-btn" data-unit="mbar">mbar</button>
-      <button class="unit-btn" data-unit="mmHg">mmHg</button>
-      <button class="unit-btn" data-unit="atm">atm</button>
-    </div>
-
-    <div class="grid-info">
-      <div class="info-card">
-        <div class="info-label">Dự báo xu hướng</div>
-        <div class="info-val" id="weatherTrend">--</div>
+    <!-- 2. Panel Cảm ứng -->
+    <div class="panel" id="panel-touch">
+      <div class="panel-header">
+        <div class="panel-title">2. Test Cảm ứng & Đa điểm</div>
+        <button class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
-      <div class="info-card">
-        <div class="info-label">Độ cao ước tính</div>
-        <div class="info-val" id="altitudeVal">-- m</div>
+      <p class="note">Mở bảng vẽ toàn màn hình để vuốt sát 4 mép viền và đặt cùng lúc 5–10 ngón tay để kiểm tra điểm liệt cảm ứng.</p>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="startTouchTest()">Mở bảng vẽ cảm ứng</button>
       </div>
-      <div class="info-card">
-        <div class="info-label">Áp suất mực biển</div>
-        <div class="info-val" id="seaLevelVal">-- hPa</div>
-      </div>
-      <div class="info-card">
-        <div class="info-label">Cập nhật lúc</div>
-        <div class="info-val" id="timeVal">--:--</div>
+      <div class="btn-row">
+        <button class="btn btn-danger" onclick="setStatus('touch', false)">LỖI ✕</button>
+        <button class="btn btn-success" onclick="setStatus('touch', true)">ĐẠT ✓</button>
       </div>
     </div>
 
-    <button class="btn-primary" id="measureBtn">Đo áp suất ngay</button>
-    <div class="status" id="statusText">Bấm nút trên để bắt đầu đo áp suất khí quyển tại vị trí của bạn.</div>
+    <!-- 3. Panel Camera -->
+    <div class="panel" id="panel-camera">
+      <div class="panel-header">
+        <div class="panel-title">3. Test Camera Trước & Sau</div>
+        <button class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
+      </div>
+      <div class="video-box">
+        <video id="camPreview" autoplay playsinline muted></video>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="switchCamera()">Đổi Camera (Trước / Sau)</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-danger" onclick="setStatus('camera', false)">LỖI ✕</button>
+        <button class="btn btn-success" onclick="setStatus('camera', true)">ĐẠT ✓</button>
+      </div>
+    </div>
+
+    <!-- 4. Panel Micro -->
+    <div class="panel" id="panel-mic">
+      <div class="panel-header">
+        <div class="panel-title">4. Test Micro Thu Âm</div>
+        <button class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
+      </div>
+      <div class="meter-wrap">
+        <div style="display:flex; justify-content:space-between; font-size:13px;">
+          <span>Mức tín hiệu thu vào:</span>
+          <strong id="micLevelText">0%</strong>
+        </div>
+        <div class="meter-bar-bg">
+          <div class="meter-bar-fill" id="micBar"></div>
+        </div>
+        <div class="note" id="micStatus">Hãy nói hoặc thổi nhẹ vào micro dưới đáy máy và cụm camera sau.</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-danger" onclick="setStatus('mic', false)">LỖI ✕</button>
+        <button class="btn btn-success" onclick="setStatus('mic', true)">ĐẠT ✓</button>
+      </div>
+    </div>
+
+    <!-- 5. Panel Loa -->
+    <div class="panel" id="panel-speaker">
+      <div class="panel-header">
+        <div class="panel-title">5. Test Loa Trong & Loa Ngoài</div>
+        <button class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
+      </div>
+      <div class="speaker-grid">
+        <button class="spk-btn" onclick="playTone(440, 'left', this)">Loa Trái (Tai nghe)</button>
+        <button class="spk-btn" onclick="playTone(440, 'right', this)">Loa Phải (Đáy máy)</button>
+        <button class="spk-btn" onclick="playTone(250, 'both', this)">Âm Trầm (250Hz)</button>
+        <button class="spk-btn" onclick="playTone(1000, 'both', this)">Âm Trung (1kHz)</button>
+        <button class="spk-btn" onclick="playTone(4000, 'both', this)">Âm Cao (4kHz)</button>
+        <button class="spk-btn" style="color:var(--danger);" onclick="stopTone()">Tắt tiếng</button>
+      </div>
+      <p class="note">Nhớ gạt tắt nút gạt Im lặng (Silent) ở cạnh trái iPhone và tăng âm lượng để nghe rõ từng kênh loa.</p>
+      <div class="btn-row">
+        <button class="btn btn-danger" onclick="setStatus('speaker', false)">LỖI ✕</button>
+        <button class="btn btn-success" onclick="setStatus('speaker', true)">ĐẠT ✓</button>
+      </div>
+    </div>
+
+    <!-- 6. Panel Cảm biến xoay -->
+    <div class="panel" id="panel-gyro">
+      <div class="panel-header">
+        <div class="panel-title">6. Test Cảm biến xoay (Gyro)</div>
+        <button class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
+      </div>
+      <div class="gyro-box">
+        <div class="bubble-arena">
+          <div class="crosshair"></div>
+          <div class="bubble" id="gyroBubble"></div>
+        </div>
+        <div class="axis-grid">
+          <div class="axis-item">
+            <div class="axis-lbl">Xoay (Alpha)</div>
+            <div class="axis-val" id="valAlpha">0°</div>
+          </div>
+          <div class="axis-item">
+            <div class="axis-lbl">Nghiêng dọc (Beta)</div>
+            <div class="axis-val" id="valBeta">0°</div>
+          </div>
+          <div class="axis-item">
+            <div class="axis-lbl">Nghiêng ngang (Gamma)</div>
+            <div class="axis-val" id="valGamma">0°</div>
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="btnGyroPerm" onclick="startGyroTest()">Kích hoạt cảm biến xoay</button>
+      <div class="btn-row">
+        <button class="btn btn-danger" onclick="setStatus('gyro', false)">LỖI ✕</button>
+        <button class="btn btn-success" onclick="setStatus('gyro', true)">ĐẠT ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlay Fullscreen Màu -->
+  <div id="colorOverlay" onclick="nextColor()">
+    <div id="colorHint">Đỏ (1/6) - Chạm để đổi màu</div>
+  </div>
+
+  <!-- Overlay Fullscreen Cảm ứng -->
+  <div id="touchOverlay">
+    <canvas id="touchCanvas"></canvas>
+    <div class="touch-hud">
+      <div class="hud-pill" id="fingerCount">Đa điểm: 0 ngón</div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-ghost" style="padding:8px 12px; font-size:12px;" onclick="clearTouchCanvas()">Xóa</button>
+        <button class="btn btn-primary" style="padding:8px 14px; font-size:12px; width:auto;" onclick="stopTouchTest()">Xong</button>
+      </div>
+    </div>
   </div>
 
   <script>
-    let currentHpa = null; // Ban đầu chưa có dữ liệu (0)
-    let currentUnit = 'hPa';
-
-    const pressureDisplay = document.getElementById('pressureDisplay');
-    const unitDisplay = document.getElementById('unitDisplay');
-    const gaugeArc = document.getElementById('gaugeArc');
-    const sourceBadge = document.getElementById('sourceBadge');
-    const weatherTrend = document.getElementById('weatherTrend');
-    const altitudeVal = document.getElementById('altitudeVal');
-    const seaLevelVal = document.getElementById('seaLevelVal');
-    const timeVal = document.getElementById('timeVal');
-    const statusText = document.getElementById('statusText');
-    const measureBtn = document.getElementById('measureBtn');
-
-    function formatValue(hpa, unit) {
-      if (hpa === null) {
-        return unit === 'atm' ? '0.0000' : '0.0';
+    // --- Đo FPS màn hình liên tục (60Hz vs 120Hz ProMotion) ---
+    let frameCount = 0;
+    let lastFpsTime = performance.now();
+    const fpsBadge = document.getElementById('fpsBadge');
+    function trackFps(now) {
+      frameCount++;
+      if (now - lastFpsTime >= 1000) {
+        fpsBadge.textContent = `${frameCount} Hz / FPS`;
+        frameCount = 0;
+        lastFpsTime = now;
       }
-      switch (unit) {
-        case 'mbar': return hpa.toFixed(1);
-        case 'mmHg': return (hpa * 0.750062).toFixed(1);
-        case 'atm': return (hpa / 1013.25).toFixed(4);
-        default: return hpa.toFixed(1);
+      requestAnimationFrame(trackFps);
+    }
+    requestAnimationFrame(trackFps);
+
+    // --- Điều hướng & Dọn dẹp tài nguyên phần cứng ---
+    let currentStream = null;
+    let audioCtx = null;
+    let micAudioCtx = null;
+    let micAnimId = null;
+    let oscNode = null;
+    let facingMode = 'environment';
+
+    function stopHardwareStreams() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(t => t.stop());
+        currentStream = null;
       }
+      if (micAnimId) {
+        cancelAnimationFrame(micAnimId);
+        micAnimId = null;
+      }
+      if (micAudioCtx) {
+        try { micAudioCtx.close(); } catch (e) {}
+        micAudioCtx = null;
+      }
+      stopTone();
+      window.removeEventListener('deviceorientation', handleOrientation);
     }
 
-    function updateUI(hpa, sourceName, seaLevelHpa = 1013.25) {
-      currentHpa = hpa;
-      pressureDisplay.textContent = formatValue(hpa, currentUnit);
-      pressureDisplay.classList.add('measured');
-      unitDisplay.textContent = currentUnit;
-      
-      sourceBadge.textContent = sourceName;
-      sourceBadge.classList.add('active');
+    function openTest(name) {
+      stopHardwareStreams();
+      document.getElementById('mainMenu').style.display = 'none';
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(`panel-${name}`).classList.add('active');
 
-      const minHpa = 960, maxHpa = 1050;
-      const clamped = Math.max(minHpa, Math.min(maxHpa, hpa));
-      const ratio = (clamped - minHpa) / (maxHpa - minHpa);
-      const totalLength = 314.16;
-      gaugeArc.style.strokeDashoffset = totalLength * (1 - ratio);
+      if (name === 'camera') startCamera();
+      if (name === 'mic') startMic();
+    }
 
-      if (hpa < 1000) {
-        gaugeArc.style.stroke = '#ef4444';
-        weatherTrend.textContent = 'Áp thấp / Mưa bão';
-      } else if (hpa < 1010) {
-        gaugeArc.style.stroke = '#f59e0b';
-        weatherTrend.textContent = 'Nhiều mây / Thay đổi';
-      } else if (hpa <= 1022) {
-        gaugeArc.style.stroke = '#38bdf8';
-        weatherTrend.textContent = 'Thời tiết ổn định';
+    function closeAllTests() {
+      stopHardwareStreams();
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('mainMenu').style.display = 'grid';
+    }
+
+    function setStatus(name, isPassed) {
+      const card = document.getElementById(`card-${name}`);
+      const badge = document.getElementById(`badge-${name}`);
+      card.classList.remove('passed', 'failed');
+      if (isPassed) {
+        card.classList.add('passed');
+        badge.textContent = 'ĐẠT ✓';
       } else {
-        gaugeArc.style.stroke = '#22c55e';
-        weatherTrend.textContent = 'Áp cao / Trời quang';
+        card.classList.add('failed');
+        badge.textContent = 'LỖI ✕';
       }
-
-      const altitude = 44330 * (1 - Math.pow(hpa / seaLevelHpa, 1 / 5.255));
-      altitudeVal.textContent = `${Math.round(altitude)} m`;
-      seaLevelVal.textContent = `${seaLevelHpa.toFixed(1)} hPa`;
-
-      const now = new Date();
-      timeVal.textContent = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      closeAllTests();
     }
 
-    document.querySelectorAll('.unit-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.unit-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentUnit = btn.dataset.unit;
-        pressureDisplay.textContent = formatValue(currentHpa, currentUnit);
-        unitDisplay.textContent = currentUnit;
-      });
-    });
+    // --- 1. Test Màn hình (RGB + Trắng/Đen/Xám) ---
+    const testColors = [
+      { hex: '#ff0000', label: 'Đỏ (1/6) - Soi điểm chết' },
+      { hex: '#00ff00', label: 'Xanh lá (2/6) - Soi điểm chết' },
+      { hex: '#0000ff', label: 'Xanh dương (3/6) - Soi điểm chết' },
+      { hex: '#ffffff', label: 'Trắng (4/6) - Soi ám vàng / hở sáng' },
+      { hex: '#000000', label: 'Đen (5/6) - Soi điểm sáng OLED' },
+      { hex: '#404040', label: 'Xám tối (6/6) - Soi ám màn / lưu ảnh' }
+    ];
+    let colorIdx = 0;
 
-    async function fetchWeatherPressure(lat, lon) {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=surface_pressure,pressure_msl`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('Lỗi kết nối trạm khí tượng');
-      const data = await res.json();
-      const surfaceHpa = data.current.surface_pressure;
-      const mslHpa = data.current.pressure_msl;
-      updateUI(surfaceHpa, 'GPS Khí tượng', mslHpa);
-      statusText.textContent = `Đã đo tại tọa độ (${lat.toFixed(4)}, ${lon.toFixed(4)}).`;
+    function startColorTest() {
+      colorIdx = 0;
+      document.body.classList.add('lock-scroll');
+      const overlay = document.getElementById('colorOverlay');
+      overlay.style.display = 'flex';
+      applyColor();
     }
 
-    function startMeasurement() {
-      measureBtn.disabled = true;
-      measureBtn.textContent = 'Đang lấy dữ liệu...';
+    function applyColor() {
+      const overlay = document.getElementById('colorOverlay');
+      const hint = document.getElementById('colorHint');
+      overlay.style.background = testColors[colorIdx].hex;
+      hint.textContent = testColors[colorIdx].label;
+    }
 
-      if ('Barometer' in window) {
+    function nextColor() {
+      colorIdx++;
+      if (colorIdx >= testColors.length) {
+        document.getElementById('colorOverlay').style.display = 'none';
+        document.body.classList.remove('lock-scroll');
+      } else {
+        applyColor();
+      }
+    }
+
+    // --- 2. Test Cảm ứng & Đa điểm ---
+    const touchCanvas = document.getElementById('touchCanvas');
+    const ctx = touchCanvas.getContext('2d');
+    const fingerCount = document.getElementById('fingerCount');
+    const activeTouches = {};
+
+    function startTouchTest() {
+      document.body.classList.add('lock-scroll');
+      const overlay = document.getElementById('touchOverlay');
+      overlay.style.display = 'block';
+      touchCanvas.width = window.innerWidth * window.devicePixelRatio;
+      touchCanvas.height = window.innerHeight * window.devicePixelRatio;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+      clearTouchCanvas();
+    }
+
+    function clearTouchCanvas() {
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(10, 10, window.innerWidth - 20, window.innerHeight - 20);
+    }
+
+    function stopTouchTest() {
+      document.getElementById('touchOverlay').style.display = 'none';
+      document.body.classList.remove('lock-scroll');
+    }
+
+    touchCanvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      fingerCount.textContent = `Đa điểm: ${e.touches.length} ngón`;
+      for (let t of e.changedTouches) {
+        activeTouches[t.identifier] = { x: t.clientX, y: t.clientY };
+        ctx.beginPath();
+        ctx.arc(t.clientX, t.clientY, 16, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.5)';
+        ctx.fill();
+      }
+    }, { passive: false });
+
+    touchCanvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      fingerCount.textContent = `Đa điểm: ${e.touches.length} ngón`;
+      for (let t of e.changedTouches) {
+        const prev = activeTouches[t.identifier];
+        if (prev) {
+          ctx.beginPath();
+          ctx.moveTo(prev.x, prev.y);
+          ctx.lineTo(t.clientX, t.clientY);
+          ctx.strokeStyle = '#22c55e';
+          ctx.lineWidth = 8;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+        activeTouches[t.identifier] = { x: t.clientX, y: t.clientY };
+      }
+    }, { passive: false });
+
+    touchCanvas.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      fingerCount.textContent = `Đa điểm: ${e.touches.length} ngón`;
+      for (let t of e.changedTouches) {
+        delete activeTouches[t.identifier];
+      }
+    }, { passive: false });
+
+    // --- 3. Test Camera ---
+    async function startCamera() {
+      stopHardwareStreams();
+      try {
+        currentStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: facingMode },
+          audio: false
+        });
+        document.getElementById('camPreview').srcObject = currentStream;
+      } catch (err) {
+        alert('Không mở được Camera. Vui lòng cấp quyền Camera cho Safari.');
+      }
+    }
+
+    function switchCamera() {
+      facingMode = facingMode === 'environment' ? 'user' : 'environment';
+      startCamera();
+    }
+
+    // --- 4. Test Micro ---
+    async function startMic() {
+      stopHardwareStreams();
+      try {
+        currentStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        micAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = micAudioCtx.createMediaStreamSource(currentStream);
+        const analyser = micAudioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        const bar = document.getElementById('micBar');
+        const txt = document.getElementById('micLevelText');
+
+        function updateMic() {
+          analyser.getByteFrequencyData(dataArray);
+          let sum = 0;
+          for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+          const avg = sum / dataArray.length;
+          const percent = Math.min(100, Math.round((avg / 128) * 100));
+          bar.style.width = percent + '%';
+          txt.textContent = percent + '%';
+          micAnimId = requestAnimationFrame(updateMic);
+        }
+        updateMic();
+      } catch (err) {
+        document.getElementById('micStatus').textContent = 'Lỗi: Vui lòng cho phép Safari truy cập Micro.';
+      }
+    }
+
+    // --- 5. Test Loa Stereo (Tương thích 100% mọi đời iOS Safari) ---
+    function playTone(freq, channel, btnEl) {
+      stopTone();
+      document.querySelectorAll('.spk-btn').forEach(b => b.classList.remove('playing'));
+      if (btnEl) btnEl.classList.add('playing');
+
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      oscNode = audioCtx.createOscillator();
+      const merger = audioCtx.createChannelMerger(2);
+      const leftGain = audioCtx.createGain();
+      const rightGain = audioCtx.createGain();
+
+      const baseVol = freq >= 3000 ? 0.2 : 0.4;
+      leftGain.gain.value = (channel === 'left' || channel === 'both') ? baseVol : 0;
+      rightGain.gain.value = (channel === 'right' || channel === 'both') ? baseVol : 0;
+
+      oscNode.type = 'sine';
+      oscNode.frequency.value = freq;
+
+      oscNode.connect(leftGain);
+      oscNode.connect(rightGain);
+      leftGain.connect(merger, 0, 0);
+      rightGain.connect(merger, 0, 1);
+      merger.connect(audioCtx.destination);
+
+      oscNode.start();
+    }
+
+    function stopTone() {
+      document.querySelectorAll('.spk-btn').forEach(b => b.classList.remove('playing'));
+      if (oscNode) {
+        try { oscNode.stop(); } catch (e) {}
+        oscNode = null;
+      }
+      if (audioCtx) {
+        try { audioCtx.close(); } catch (e) {}
+        audioCtx = null;
+      }
+    }
+
+    // --- 6. Test Cảm biến xoay (Gyroscope) ---
+    function handleOrientation(e) {
+      const alpha = e.alpha ? Math.round(e.alpha) : 0;
+      const beta = e.beta ? Math.round(e.beta) : 0;
+      const gamma = e.gamma ? Math.round(e.gamma) : 0;
+
+      document.getElementById('valAlpha').textContent = `${alpha}°`;
+      document.getElementById('valBeta').textContent = `${beta}°`;
+      document.getElementById('valGamma').textContent = `${gamma}°`;
+
+      const maxOffset = 68;
+      const x = Math.max(-maxOffset, Math.min(maxOffset, gamma * 1.5));
+      const y = Math.max(-maxOffset, Math.min(maxOffset, beta * 1.5));
+      document.getElementById('gyroBubble').style.transform = `translate(${x}px, ${y}px)`;
+    }
+
+    async function startGyroTest() {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
         try {
-          const sensor = new Barometer({ frequency: 1 });
-          sensor.addEventListener('reading', () => {
-            updateUI(sensor.pressure, 'Cảm biến phần cứng');
-            statusText.textContent = 'Đang đọc trực tiếp từ chip áp kế trên máy.';
-            measureBtn.disabled = false;
-            measureBtn.textContent = 'Đang đo trực tiếp';
-          });
-          sensor.addEventListener('error', () => fallbackToGPS());
-          sensor.start();
-          return;
-        } catch (e) {}
-      }
-
-      fallbackToGPS();
-    }
-
-    function fallbackToGPS() {
-      if (!navigator.geolocation) {
-        statusText.textContent = 'Trình duyệt không hỗ trợ định vị GPS.';
-        measureBtn.disabled = false;
-        measureBtn.textContent = 'Thử lại';
-        return;
-      }
-
-      statusText.textContent = 'Đang xin quyền vị trí GPS...';
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          try {
-            await fetchWeatherPressure(pos.coords.latitude, pos.coords.longitude);
-          } catch (err) {
-            statusText.textContent = 'Không lấy được dữ liệu áp suất: ' + err.message;
-          } finally {
-            measureBtn.disabled = false;
-            measureBtn.textContent = 'Đo lại';
+          const state = await DeviceOrientationEvent.requestPermission();
+          if (state !== 'granted') {
+            alert('Bạn cần chọn "Cho phép" để test cảm biến xoay trên iPhone.');
+            return;
           }
-        },
-        (err) => {
-          statusText.textContent = 'Vui lòng cho phép truy cập Vị trí (Location) để đo.';
-          measureBtn.disabled = false;
-          measureBtn.textContent = 'Thử lại';
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
+        } catch (err) {
+          alert('Lỗi xin quyền cảm biến: ' + err.message);
+          return;
+        }
+      }
+      window.addEventListener('deviceorientation', handleOrientation);
+      document.getElementById('btnGyroPerm').textContent = 'Đang đọc cảm biến 3 trục...';
     }
-
-    measureBtn.addEventListener('click', startMeasurement);
   </script>
 </body>
 </html>
