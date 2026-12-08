@@ -32,21 +32,27 @@
       -webkit-user-select: none;
       user-select: none;
     }
-    html, body {
+    html {
       background: var(--bg);
-      color: var(--text);
-      min-height: 100%;
-      width: 100%;
+      height: 100lvh;
+      width: 100vw;
+      overflow: hidden;
     }
     body {
-      padding: calc(env(safe-area-inset-top, 20px) + 10px) 16px calc(env(safe-area-inset-bottom, 20px) + 16px);
-      overflow-x: hidden;
-    }
-    body.lock-scroll {
       position: fixed;
       inset: 0;
-      overflow: hidden;
-      padding: 0;
+      width: 100vw;
+      height: 100lvh;
+      background: var(--bg);
+      color: var(--text);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: calc(env(safe-area-inset-top, 20px) + 10px) 16px calc(env(safe-area-inset-bottom, 20px) + 24px);
+    }
+    body.lock-scroll {
+      overflow: hidden !important;
+      padding: 0 !important;
+      touch-action: none;
     }
     .container {
       max-width: 480px;
@@ -259,16 +265,21 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 
-    /* 1. Fullscreen Color Test */
+    /* 1. Fullscreen Color Test tràn kín qua cả vùng thanh Home dưới */
     #colorOverlay {
       display: none;
       position: fixed;
-      inset: 0;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100lvh;
+      min-height: calc(100vh + 60px);
       z-index: 9999;
       background: #ff0000;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      touch-action: none;
     }
     #colorHint {
       background: rgba(0, 0, 0, 0.6);
@@ -280,21 +291,27 @@
       pointer-events: none;
     }
 
-    /* 2. Touch Canvas Tràn 100% Màn Hình */
+    /* 2. Touch Canvas Tràn 100% Kể Cả Cạnh Đáy */
     #touchOverlay {
       display: none;
       position: fixed;
-      inset: 0;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100lvh;
+      min-height: calc(100vh + 60px);
       z-index: 9999;
       background: #050810;
       touch-action: none;
     }
     #touchCanvas {
       position: absolute;
-      inset: 0;
+      top: 0;
+      left: 0;
       width: 100%;
       height: 100%;
       display: block;
+      touch-action: none;
     }
     .touch-floating-bar {
       position: fixed;
@@ -562,7 +579,7 @@
         <div class="panel-title">2. Test Cảm ứng Tràn Viền</div>
         <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
-      <p class="note">Mở lưới ô vuông phủ kín sát 4 mép viền và tai thỏ/Dynamic Island. Vuốt kín toàn bộ các ô và đặt cùng lúc 5–10 ngón tay để kiểm tra đa điểm.</p>
+      <p class="note">Mở lưới ô vuông phủ kín sát 4 mép viền, tai thỏ/Dynamic Island và cạnh đáy. Vuốt kín toàn bộ các ô và đặt cùng lúc 5–10 ngón tay để kiểm tra đa điểm.</p>
       <div class="btn-row">
         <button type="button" class="btn btn-primary" onclick="startTouchTest()">Mở lưới cảm ứng tràn viền</button>
       </div>
@@ -744,7 +761,7 @@
 
     let latestFps = '60Hz';
 
-    // --- Đo FPS trong 3 giây đầu rồi dừng để tránh gây đơ iOS WebApp ---
+    // --- Đo FPS trong 3 giây đầu ---
     let frameCount = 0;
     let lastFpsTime = performance.now();
     let fpsSampleSeconds = 0;
@@ -769,7 +786,7 @@
       requestAnimationFrame(trackFps);
     }, 400);
 
-    // --- Điều hướng & Dọn dẹp tài nguyên phần cứng ---
+    // --- Điều hướng & Dọn dẹp tài nguyên ---
     let currentStream = null;
     let micAudioCtx = null;
     let micAnimId = null;
@@ -956,7 +973,7 @@
       }
     }
 
-    // --- 2. Test Cảm ứng Tràn Viền ---
+    // --- 2. Test Cảm ứng Tràn Viền Kể Cả Cạnh Đáy ---
     const touchCanvas = document.getElementById('touchCanvas');
     const ctx = touchCanvas.getContext('2d');
     const touchStats = document.getElementById('touchStats');
@@ -970,6 +987,14 @@
     let screenH = 0;
     let currentFingers = 0;
 
+    function getFullPhysicalHeight() {
+      // Lấy chiều cao thực tế lớn nhất trên iOS để phủ kín cả dải Home Indicator dưới đáy
+      const h1 = window.innerHeight || 0;
+      const h2 = document.documentElement.clientHeight || 0;
+      const h3 = isStandalone ? (window.screen.height || 0) : 0;
+      return Math.max(h1, h2, h3);
+    }
+
     function startTouchTest() {
       document.getElementById('mainContainer').style.display = 'none';
       document.body.classList.add('lock-scroll');
@@ -977,11 +1002,11 @@
       overlay.style.display = 'block';
 
       requestAnimationFrame(() => {
-        const rect = overlay.getBoundingClientRect();
-        screenW = rect.width || window.innerWidth;
-        screenH = rect.height || window.innerHeight;
-        const dpr = window.devicePixelRatio || 1;
+        screenW = window.innerWidth || document.documentElement.clientWidth;
+        screenH = getFullPhysicalHeight();
+        overlay.style.height = screenH + 'px';
 
+        const dpr = window.devicePixelRatio || 1;
         touchCanvas.width = screenW * dpr;
         touchCanvas.height = screenH * dpr;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
