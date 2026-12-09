@@ -406,8 +406,9 @@
       position: fixed;
       top: 0;
       left: 0;
-      width: 100vw;
+      width: 100%;
       height: 100vh;
+      height: 100dvh;
       z-index: 9999;
       background: #ff0000;
       flex-direction: column;
@@ -429,10 +430,10 @@
     #touchOverlay {
       display: none;
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
+      inset: 0;
+      width: 100%;
       height: 100vh;
+      height: 100dvh;
       z-index: 9999;
       background: #ffffff;
       touch-action: none;
@@ -1205,7 +1206,7 @@
       let failCount = 0;
       const lines = [];
 
-      lines.push('📋 PHIẾU KIỂM TRA CHỨC NĂNG IPHONE');
+      lines.push('📋 PHIẾU KIỂM TRA CHỨC Năng IPHONE');
       if (deviceName) {
         lines.push(`📱 Thiết bị: ${deviceName}`);
       }
@@ -1329,14 +1330,14 @@
     function buildSamsungBoxes(w, h, size) {
       const boxes = [];
       const topOffset = size;
-      const usableH = h - topOffset;
+      const usableH = Math.max(size * 4, h - topOffset);
 
       const cols = Math.max(5, Math.round(w / size));
       const rows = Math.max(8, Math.round(usableH / size));
       const boxW = w / cols;
       const boxH = usableH / rows;
 
-      // 1. Khung chữ nhật 4 cạnh viền
+      // 1. Khung chữ nhật 4 cạnh viền (phủ kín tới tận đáy usableH)
       for (let c = 0; c < cols; c++) {
         boxes.push({ x: c * boxW, y: topOffset, w: boxW, h: boxH, hit: false });
         boxes.push({ x: c * boxW, y: topOffset + (rows - 1) * boxH, w: boxW, h: boxH, hit: false });
@@ -1377,11 +1378,12 @@
       return boxes;
     }
 
-    function getFullPhysicalHeight() {
-      const h1 = window.innerHeight || 0;
-      const h2 = document.documentElement.clientHeight || 0;
-      const h3 = isStandalone ? (window.screen.height || 0) : 0;
-      return Math.max(h1, h2, h3);
+    function getVisibleOverlayRect(overlay) {
+      const rect = overlay.getBoundingClientRect();
+      const vv = window.visualViewport;
+      const w = rect.width || (vv ? vv.width : window.innerWidth) || document.documentElement.clientWidth;
+      const h = rect.height || (vv ? vv.height : window.innerHeight) || document.documentElement.clientHeight;
+      return { width: Math.round(w), height: Math.round(h) };
     }
 
     function startTouchTest() {
@@ -1391,9 +1393,9 @@
       overlay.style.display = 'block';
 
       requestAnimationFrame(() => {
-        screenW = window.innerWidth || document.documentElement.clientWidth;
-        screenH = getFullPhysicalHeight();
-        overlay.style.height = screenH + 'px';
+        const dim = getVisibleOverlayRect(overlay);
+        screenW = dim.width;
+        screenH = dim.height;
 
         const dpr = window.devicePixelRatio || 1;
         
@@ -1537,7 +1539,6 @@
         });
         if (extraCandidate) return extraCandidate.deviceId;
 
-        // Nếu có nhiều camera nhưng không có nhãn tên cụ thể, lấy camera video thứ 2 trở đi
         return videoDevices[1] ? videoDevices[1].deviceId : null;
       } catch (e) {
         return null;
@@ -1583,7 +1584,6 @@
           }
         }
       } catch (err) {
-        // Fallback sang facingMode nếu deviceId exact không khả dụng
         if (constraints.video && constraints.video.deviceId) {
           try {
             currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
