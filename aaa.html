@@ -200,10 +200,15 @@
       gap: 6px;
     }
     .btn:active { opacity: 0.8; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #0b0f19; width: 100%; }
     .btn-success { background: var(--success); color: #0b0f19; flex: 1; }
     .btn-danger { background: rgba(239, 68, 68, 0.18); color: var(--danger); flex: 1; border: 1px solid rgba(239, 68, 68, 0.3); }
     .btn-ghost { background: rgba(255,255,255,0.08); color: var(--text); }
+    .btn-rec { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); flex: 1; }
+    .btn-rec.recording { background: var(--danger); color: #ffffff; }
+    .btn-play-rec { background: rgba(56, 189, 248, 0.18); color: var(--primary); border: 1px solid rgba(56, 189, 248, 0.4); flex: 1; }
+    .btn-play-rec.playing { background: var(--primary); color: #0b0f19; }
     .btn-row { display: flex; gap: 10px; margin-top: 14px; }
 
     /* Report Modal */
@@ -363,7 +368,7 @@
       object-fit: cover;
     }
 
-    /* 4. Mic Visualizer */
+    /* 4. Mic Visualizer & Record */
     .meter-wrap {
       background: #0b0f19;
       border-radius: 14px;
@@ -535,7 +540,7 @@
           </div>
           <div>
             <div class="card-title">Micro thu âm</div>
-            <div class="card-desc">Đo cường độ âm thanh dB</div>
+            <div class="card-desc">Đo sóng âm & ghi 10s nghe lại</div>
           </div>
         </button>
 
@@ -632,7 +637,12 @@
         <div class="meter-bar-bg">
           <div class="meter-bar-fill" id="micBar"></div>
         </div>
-        <div class="note" id="micStatus">Hãy nói hoặc thổi nhẹ vào micro dưới đáy máy và cụm camera sau.</div>
+        <div class="note" id="micStatus">Hãy nói hoặc gõ nhẹ cạnh đáy máy, sau đó bấm Ghi âm 10 giây để nghe thử độ rè của mic.</div>
+        
+        <div class="btn-row" style="margin-top: 12px;">
+          <button type="button" class="btn btn-rec" id="btnRecord10s" onclick="startMicRecord10s()">🎙️ Ghi âm 10 giây</button>
+          <button type="button" class="btn btn-play-rec" id="btnPlayRecord" onclick="playMicRecording()" disabled>▶️ Phát lại</button>
+        </div>
       </div>
       <div class="btn-row">
         <button type="button" class="btn btn-danger" onclick="setStatus('mic', false)">LỖI ✕</button>
@@ -805,7 +815,54 @@
     let currentStream = null;
     let micAudioCtx = null;
     let micAnimId = null;
+    let micProcessorNode = null;
+    let isMicRecording = false;
+    let micRecordedChunks = [];
+    let micRecordedSamples = 0;
+    let micRecordTimer = null;
+    let micPlaybackAudio = null;
+    let micPlaybackUrl = null;
     let facingMode = 'environment';
+
+    function stopMicPlayback() {
+      if (micPlaybackAudio) {
+        try {
+          micPlaybackAudio.pause();
+          micPlaybackAudio.src = '';
+        } catch (e) {}
+        micPlaybackAudio = null;
+      }
+      const btnPlay = document.getElementById('btnPlayRecord');
+      if (btnPlay) {
+        btnPlay.classList.remove('playing');
+        btnPlay.textContent = '▶️ Phát lại';
+      }
+    }
+
+    function cleanupMicRecording() {
+      isMicRecording = false;
+      if (micRecordTimer) {
+        clearInterval(micRecordTimer);
+        micRecordTimer = null;
+      }
+      stopMicPlayback();
+      if (micPlaybackUrl) {
+        try { URL.revokeObjectURL(micPlaybackUrl); } catch (e) {}
+        micPlaybackUrl = null;
+      }
+      micRecordedChunks = [];
+      micRecordedSamples = 0;
+      const btnRec = document.getElementById('btnRecord10s');
+      const btnPlay = document.getElementById('btnPlayRecord');
+      if (btnRec) {
+        btnRec.classList.remove('recording');
+        btnRec.disabled = false;
+        btnRec.textContent = '🎙️ Ghi âm 10 giây';
+      }
+      if (btnPlay) {
+        btnPlay.disabled = true;
+      }
+    }
 
     function stopHardwareStreams() {
       if (currentStream) {
@@ -815,6 +872,11 @@
       if (micAnimId) {
         cancelAnimationFrame(micAnimId);
         micAnimId = null;
+      }
+      cleanupMicRecording();
+      if (micProcessorNode) {
+        try { micProcessorNode.disconnect(); } catch (e) {}
+        micProcessorNode = null;
       }
       if (micAudioCtx) {
         try { micAudioCtx.close(); } catch (e) {}
@@ -1074,7 +1136,6 @@
           gridCells[row][col] = true;
           const cellW = screenW / COLS;
           const cellH = screenH / ROWS;
-          // Vẽ trên lớp dưới (gridCtx) nên không bao giờ đè mất nét đen ở lớp trên
           gridCtx.fillStyle = '#00ff00';
           gridCtx.fillRect(col * cellW + 0.5, row * cellH + 0.5, cellW - 1, cellH - 1);
           updateTouchHUD();
@@ -1169,16 +1230,44 @@
       startCamera();
     }
 
-    // --- 4. Test Micro ---
+    // --- 4. Test Micro (Đo cường độ + Ghi âm 10 giây & Phát lại WAV chuẩn iOS) ---
     async function startMic() {
       stopHardwareStreams();
       try {
-        currentStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        currentStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          },
+          video: false
+        });
         micAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (micAudioCtx.state === 'suspended') {
+          await micAudioCtx.resume();
+        }
         const source = micAudioCtx.createMediaStreamSource(currentStream);
         const analyser = micAudioCtx.createAnalyser();
         analyser.fftSize = 256;
         source.connect(analyser);
+
+        // Node thu mẫu PCM trực tiếp để ghi âm 10 giây trên mọi bản iOS Safari
+        micProcessorNode = micAudioCtx.createScriptProcessor(4096, 1, 1);
+        const silentGain = micAudioCtx.createGain();
+        silentGain.gain.value = 0;
+
+        micProcessorNode.onaudioprocess = (e) => {
+          if (!isMicRecording) return;
+          const input = e.inputBuffer.getChannelData(0);
+          const copy = new Float32Array(input.length);
+          copy.set(input);
+          micRecordedChunks.push(copy);
+          micRecordedSamples += copy.length;
+        };
+
+        source.connect(micProcessorNode);
+        micProcessorNode.connect(silentGain);
+        silentGain.connect(micAudioCtx.destination);
 
         const dataArray = new Uint8Array(analyser.frequencyBinCount);
         const bar = document.getElementById('micBar');
@@ -1198,6 +1287,133 @@
       } catch (err) {
         document.getElementById('micStatus').textContent = 'Lỗi: Vui lòng cho phép Safari truy cập Micro.';
       }
+    }
+
+    function encodeRecordedWav(chunks, totalSamples, sampleRate) {
+      const bytesPerSample = 2;
+      const dataSize = totalSamples * bytesPerSample;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * bytesPerSample, true);
+      view.setUint16(32, bytesPerSample, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      let offset = 44;
+      for (let c = 0; c < chunks.length; c++) {
+        const chunk = chunks[c];
+        for (let i = 0; i < chunk.length; i++) {
+          const clamped = Math.max(-1, Math.min(1, chunk[i] * 1.35));
+          view.setInt16(offset, Math.round(clamped * 32767), true);
+          offset += 2;
+        }
+      }
+
+      return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+    }
+
+    async function startMicRecord10s() {
+      if (!micAudioCtx || !currentStream) {
+        await startMic();
+        if (!micAudioCtx) return;
+      }
+      if (micAudioCtx.state === 'suspended') {
+        await micAudioCtx.resume();
+      }
+      if (isMicRecording) return;
+
+      stopMicPlayback();
+      if (micPlaybackUrl) {
+        try { URL.revokeObjectURL(micPlaybackUrl); } catch (e) {}
+        micPlaybackUrl = null;
+      }
+
+      micRecordedChunks = [];
+      micRecordedSamples = 0;
+      isMicRecording = true;
+
+      const btnRec = document.getElementById('btnRecord10s');
+      const btnPlay = document.getElementById('btnPlayRecord');
+      const statusEl = document.getElementById('micStatus');
+
+      btnRec.classList.add('recording');
+      btnRec.disabled = true;
+      btnPlay.disabled = true;
+
+      let remain = 10.0;
+      btnRec.textContent = `🔴 Đang ghi (${remain.toFixed(1)}s)`;
+      statusEl.textContent = 'Đang thu âm 10 giây... Hãy nói thử hoặc gõ nhẹ vào micro.';
+
+      micRecordTimer = setInterval(() => {
+        remain = Math.max(0, remain - 0.1);
+        btnRec.textContent = `🔴 Đang ghi (${remain.toFixed(1)}s)`;
+        if (remain <= 0.01) {
+          clearInterval(micRecordTimer);
+          micRecordTimer = null;
+          finishMicRecord10s();
+        }
+      }, 100);
+    }
+
+    function finishMicRecord10s() {
+      isMicRecording = false;
+      const btnRec = document.getElementById('btnRecord10s');
+      const btnPlay = document.getElementById('btnPlayRecord');
+      const statusEl = document.getElementById('micStatus');
+
+      btnRec.classList.remove('recording');
+      btnRec.disabled = false;
+      btnRec.textContent = '🎙️ Ghi lại 10 giây';
+
+      if (micRecordedSamples > 0 && micAudioCtx) {
+        micPlaybackUrl = encodeRecordedWav(micRecordedChunks, micRecordedSamples, micAudioCtx.sampleRate);
+        btnPlay.disabled = false;
+        statusEl.textContent = 'Đã ghi xong 10 giây! Bấm "Phát lại" để kiểm tra tiếng thu có bị rè hay nghẹt không.';
+      } else {
+        statusEl.textContent = 'Không thu được dữ liệu âm thanh. Hãy thử bấm Ghi âm lại.';
+      }
+    }
+
+    function playMicRecording() {
+      if (!micPlaybackUrl) return;
+      if (micPlaybackAudio && !micPlaybackAudio.paused) {
+        stopMicPlayback();
+        return;
+      }
+      stopMicPlayback();
+
+      const btnPlay = document.getElementById('btnPlayRecord');
+      const statusEl = document.getElementById('micStatus');
+
+      micPlaybackAudio = new Audio(micPlaybackUrl);
+      micPlaybackAudio.playsInline = true;
+      btnPlay.classList.add('playing');
+      btnPlay.textContent = '⏹️ Đang phát...';
+      statusEl.textContent = 'Đang phát lại đoạn ghi âm 10 giây qua loa iPhone...';
+
+      micPlaybackAudio.onended = () => {
+        stopMicPlayback();
+        statusEl.textContent = 'Phát xong! Bấm "Phát lại" nếu muốn nghe thêm hoặc chọn ĐẠT / LỖI.';
+      };
+
+      micPlaybackAudio.play().catch((err) => {
+        stopMicPlayback();
+        statusEl.textContent = 'Không phát được âm thanh: ' + (err.message || err);
+      });
     }
 
     // --- 5. Tạo file WAV Stereo 2 kênh thuần túy ---
