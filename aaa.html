@@ -79,7 +79,6 @@
       color: var(--primary);
       font-variant-numeric: tabular-nums;
     }
-
     .pwa-banner {
       display: none;
       background: rgba(56, 189, 248, 0.12);
@@ -392,9 +391,16 @@
     }
     .speaker-sub-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 8px;
       margin-bottom: 12px;
+    }
+    .speaker-warning {
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
     }
     .spk-btn {
       background: #0b0f19;
@@ -458,7 +464,7 @@
     }
     .axis-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 8px;
       width: 100%;
     }
@@ -477,7 +483,7 @@
   <div class="container" id="mainContainer">
     <header>
       <h1>iPhone Web Diagnostics</h1>
-      <div class="fps-badge" id="fpsBadge">Đang đo Hz...</div>
+      <div class="fps-badge" id="fpsBadge">Đang đo FPS...</div>
     </header>
 
     <div class="pwa-banner" id="pwaBanner">
@@ -651,6 +657,10 @@
       </div>
 
       <div class="speaker-sub-grid">
+        <button type="button" class="spk-btn" onclick="playLongSpeakerTone(this)">
+          🔊 Rung loa
+          <span class="sub">Âm trầm · 1 phút</span>
+        </button>
         <button type="button" class="spk-btn" onclick="playWavStereo(250, 'both', this)">
           2 loa Trầm
           <span class="sub">250Hz</span>
@@ -665,13 +675,10 @@
         </button>
       </div>
 
-      <button type="button" class="spk-btn" style="width:100%; margin-bottom:12px;" onclick="playLongSpeakerTone(this)">
-        🔊 Rung loa bằng âm trầm
-        <span class="sub">Phát liên tục 1 phút · tín hiệu mạnh</span>
-      </button>
       <p class="note">
         <strong>Lưu ý:</strong> Bài test gửi tín hiệu riêng vào kênh trái hoặc phải. iPhone/Safari có thể định tuyến hoặc trộn âm thanh, nên việc chọn một kênh không đảm bảo chỉ một loa vật lý phát. Nếu nghe cả hai bên, hãy kiểm tra Mono Audio và thiết bị âm thanh đang kết nối.
       </p>
+      <p class="note speaker-warning"><strong>Âm lượng:</strong> Tăng bằng nút iPhone trước khi phát. Trang web không thể tự tăng âm lượng hệ thống; bấm “Tắt tiếng” để dừng ngay.</p>
       <p class="note" id="speakerStatus" aria-live="polite"></p>
       <div class="btn-row">
         <button type="button" class="btn btn-danger" onclick="setStatus('speaker', false)">LỖI ✕</button>
@@ -766,10 +773,7 @@
       speaker: 'Loa trên & Loa dưới',
       gyro: 'Cảm biến xoay (Gyro)'
     };
-
-    let latestFps = '60Hz';
-
-    // --- Đo FPS trong 3 giây đầu ---
+    let latestFps = 'Đang đo';
     let frameCount = 0;
     let lastFpsTime = performance.now();
     let fpsSampleSeconds = 0;
@@ -777,23 +781,21 @@
 
     function trackFps(now) {
       frameCount++;
-      if (now - lastFpsTime >= 1000) {
-        const currentHz = frameCount >= 90 ? 120 : 60;
-        latestFps = `${currentHz}Hz (${frameCount} FPS)`;
-        fpsBadge.textContent = `${currentHz} Hz`;
+      const elapsed = now - lastFpsTime;
+      if (elapsed >= 1000) {
+        const measuredFps = Math.round((frameCount * 1000) / elapsed);
+        latestFps = `${measuredFps} FPS`;
+        fpsBadge.textContent = `Trang web: ${latestFps}`;
         frameCount = 0;
         lastFpsTime = now;
         fpsSampleSeconds++;
       }
-      if (fpsSampleSeconds < 3) {
-        requestAnimationFrame(trackFps);
-      }
+      if (fpsSampleSeconds < 3) requestAnimationFrame(trackFps);
     }
     setTimeout(() => {
       lastFpsTime = performance.now();
       requestAnimationFrame(trackFps);
     }, 400);
-
     // --- Điều hướng & Dọn dẹp tài nguyên ---
     let currentStream = null;
     let micAudioCtx = null;
@@ -888,7 +890,7 @@
         lines.push(`📱 Thiết bị: ${deviceName}`);
       }
       lines.push(`🕒 Thời gian: ${nowStr}`);
-      lines.push(`⚡ Tần số màn hình: ${latestFps}`);
+      lines.push(`📊 FPS trang web: ${latestFps}`);
       lines.push('--------------------------------');
 
       Object.keys(testResults).forEach((key, index) => {
