@@ -669,6 +669,31 @@
     .axis-lbl { font-size: 11px; color: var(--muted); }
     .axis-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
     .note { font-size: 12px; color: var(--muted); line-height: 1.45; margin-top: 8px; }
+
+    /* Chặn xoay ngang: web trên iPhone không khóa được hướng màn hình, nên che bằng thông báo */
+    #rotateOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      background: var(--bg);
+      color: var(--text);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      text-align: center;
+      padding: 24px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    #rotateOverlay .rot-icon { font-size: 44px; line-height: 1; }
+    #rotateOverlay .rot-sub { font-size: 13px; font-weight: 600; color: var(--muted); }
+    @media (orientation: landscape) and (max-height: 520px) {
+      #rotateOverlay { display: flex; }
+    }
+    /* Bài Gyro cần xoay/nghiêng máy tự do nên không che */
+    body.allow-rotate #rotateOverlay { display: none; }
   </style>
 </head>
 <body>
@@ -970,6 +995,13 @@
     </div>
   </div>
 
+  <!-- Che màn hình khi xoay ngang (điện thoại) -->
+  <div id="rotateOverlay" aria-live="polite">
+    <div class="rot-icon">📱</div>
+    <div>Hãy xoay máy về chiều dọc</div>
+    <div class="rot-sub">Trang này chỉ dùng ở chiều dọc. Nội dung vẫn giữ nguyên khi bạn xoay lại.</div>
+  </div>
+
   <script>
     // --- Quản lý chuyển đổi giao diện màu sắc (Sáng / Xanh Pro / Tối) ---
     const themes = [
@@ -1145,6 +1177,7 @@
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       const targetPanel = document.getElementById(`panel-${name}`);
       if (targetPanel) targetPanel.classList.add('active');
+      document.body.classList.toggle('allow-rotate', name === 'gyro');
 
       if (name === 'camera') { camSelectedId = null; renderCameraButtons(null); openSelectedCamera(); }
       if (name === 'mic') startMic();
@@ -1153,6 +1186,7 @@
     function closeAllTests() {
       stopHardwareStreams();
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.body.classList.remove('allow-rotate');
       document.getElementById('homeSection').style.display = 'block';
       if (!isStandalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
         document.getElementById('pwaBanner').style.display = 'block';
@@ -1302,6 +1336,9 @@
     const touchStats = document.getElementById('touchStats');
     const floatingBar = document.getElementById('touchFloatingBar');
     const activeTouches = {};
+    // Hai điểm chạm cách nhau quá lâu (cảm ứng đứng hình) thì KHÔNG nối ô ở giữa,
+    // để vùng liệt không bị tô xanh oan.
+    const TOUCH_GAP_MS = 120;
 
     let customCellSize = 30;
     let targetBoxes = [];
@@ -1451,6 +1488,45 @@
       }
     }
 
+    // Đoạn thẳng (x1,y1)-(x2,y2) có đi qua hình chữ nhật b không (Liang-Barsky)
+    function segmentHitsBox(x1, y1, x2, y2, b) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const p = [-dx, dx, -dy, dy];
+      const q = [x1 - b.x, b.x + b.w - x1, y1 - b.y, b.y + b.h - y1];
+      let t0 = 0, t1 = 1;
+      for (let i = 0; i < 4; i++) {
+        if (p[i] === 0) {
+          if (q[i] < 0) return false;
+        } else {
+          const r = q[i] / p[i];
+          if (p[i] < 0) {
+            if (r > t1) return false;
+            if (r > t0) t0 = r;
+          } else {
+            if (r < t0) return false;
+            if (r < t1) t1 = r;
+          }
+        }
+      }
+      return true;
+    }
+
+    // Vuốt nhanh: đánh dấu mọi ô nằm trên đường đi giữa 2 điểm chạm liên tiếp
+    function markSegment(x1, y1, x2, y2) {
+      let changed = false;
+      for (let i = 0; i < targetBoxes.length; i++) {
+        const b = targetBoxes[i];
+        if (!b.hit && segmentHitsBox(x1, y1, x2, y2, b)) {
+          b.hit = true;
+          changed = true;
+        }
+      }
+      if (changed) {
+        redrawTouchBoard();
+        updateTouchHUD();
+      }
+    }
+
     function updateTouchHUD() {
       let filled = 0;
       for (let i = 0; i < targetBoxes.length; i++) {
@@ -1471,7 +1547,7 @@
       floatingBar.classList.add('faded');
       currentFingers = e.touches.length;
       for (let t of e.changedTouches) {
-        activeTouches[t.identifier] = { x: t.clientX, y: t.clientY };
+        activeTouches[t.identifier] = { x: t.clientX, y: t.clientY, t: e.timeStamp };
         markCellAt(t.clientX, t.clientY);
         lineCtx.beginPath();
         lineCtx.arc(t.clientX, t.clientY, 2.5, 0, Math.PI * 2);
@@ -1486,7 +1562,9 @@
       currentFingers = e.touches.length;
       for (let t of e.changedTouches) {
         const prev = activeTouches[t.identifier];
-        markCellAt(t.clientX, t.clientY);
+        const continuous = prev && (e.timeStamp - prev.t) <= TOUCH_GAP_MS;
+        if (continuous) markSegment(prev.x, prev.y, t.clientX, t.clientY);
+        else markCellAt(t.clientX, t.clientY);
         if (prev) {
           lineCtx.beginPath();
           lineCtx.moveTo(prev.x, prev.y);
@@ -1497,7 +1575,7 @@
           lineCtx.lineJoin = 'round';
           lineCtx.stroke();
         }
-        activeTouches[t.identifier] = { x: t.clientX, y: t.clientY };
+        activeTouches[t.identifier] = { x: t.clientX, y: t.clientY, t: e.timeStamp };
       }
       updateTouchHUD();
     }, { passive: false });
