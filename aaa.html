@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   
-  <!-- Cấu hình chạy tràn viền 100% khi Thêm vào Màn hình chính iPhone -->
+  <!-- Cấu hình chạy tràn viền 100% qua cả tai thỏ / Dynamic Island khi Thêm vào Màn hình chính iPhone -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" id="metaStatusBar" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" id="metaStatusBar" />
   <meta name="apple-mobile-web-app-title" content="Test iPhone" />
   <meta name="theme-color" content="#f1f5f9" id="metaThemeColor" />
 
@@ -84,25 +84,26 @@
     html {
       background-color: var(--bg);
       min-height: 100%;
-      min-height: -webkit-fill-available;
       width: 100%;
     }
     body {
       background-color: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      min-height: 100dvh;
-      min-height: -webkit-fill-available;
       width: 100%;
       overflow-x: hidden;
       padding: calc(env(safe-area-inset-top, 20px) + 10px) 16px calc(env(safe-area-inset-bottom, 20px) + 28px);
       transition: background-color 0.2s ease, color 0.2s ease;
     }
+    html.lock-scroll,
     body.lock-scroll {
       overflow: hidden !important;
-      height: 100vh;
-      height: 100dvh;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       padding: 0 !important;
+      background-color: #ffffff;
     }
     .container {
       max-width: 480px;
@@ -404,11 +405,9 @@
     #colorOverlay {
       display: none;
       position: fixed;
-      top: 0;
-      left: 0;
+      inset: 0;
       width: 100%;
-      height: 100vh;
-      height: 100dvh;
+      height: 100%;
       z-index: 9999;
       background: #ff0000;
       flex-direction: column;
@@ -426,18 +425,13 @@
       pointer-events: none;
     }
 
-    /* 2. Touch Canvas 2 Lớp Kiểu Samsung */
+    /* 2. Touch Canvas 2 Lớp Kiểu Samsung - phủ sát viền 100% qua cả tai thỏ */
     #touchOverlay {
       display: none;
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      width: 100vw;
+      inset: 0;
+      width: 100%;
       height: 100%;
-      min-height: 100vh;
-      min-height: 100dvh;
       z-index: 9999;
       background: #ffffff;
       touch-action: none;
@@ -1009,9 +1003,9 @@
   <script>
     // --- Quản lý chuyển đổi giao diện màu sắc (Sáng / Xanh Pro / Tối) ---
     const themes = [
-      { id: 'light', className: '', label: '🎨 Sáng', statusBar: 'default', themeColor: '#f1f5f9' },
-      { id: 'blue', className: 'theme-blue', label: '🎨 Xanh Pro', statusBar: 'default', themeColor: '#e0f2fe' },
-      { id: 'dark', className: 'theme-dark', label: '🎨 Tối', statusBar: 'black-translucent', themeColor: '#0b0f19' }
+      { id: 'light', className: '', label: '🎨 Sáng', themeColor: '#f1f5f9' },
+      { id: 'blue', className: 'theme-blue', label: '🎨 Xanh Pro', themeColor: '#e0f2fe' },
+      { id: 'dark', className: 'theme-dark', label: '🎨 Tối', themeColor: '#0b0f19' }
     ];
     let currentThemeIdx = 0;
 
@@ -1032,8 +1026,6 @@
       document.getElementById('themeToggleBtn').textContent = t.label;
       const metaTheme = document.getElementById('metaThemeColor');
       if (metaTheme) metaTheme.setAttribute('content', t.themeColor);
-      const metaStatus = document.getElementById('metaStatusBar');
-      if (metaStatus) metaStatus.setAttribute('content', t.statusBar);
 
       try { localStorage.setItem('diag_theme_id', t.id); } catch (e) {}
     }
@@ -1305,10 +1297,15 @@
     ];
     let colorIdx = 0;
 
+    function lockFullViewport(enable) {
+      document.documentElement.classList.toggle('lock-scroll', enable);
+      document.body.classList.toggle('lock-scroll', enable);
+    }
+
     function startColorTest() {
       colorIdx = 0;
       document.getElementById('mainContainer').style.display = 'none';
-      document.body.classList.add('lock-scroll');
+      lockFullViewport(true);
       const overlay = document.getElementById('colorOverlay');
       overlay.style.display = 'flex';
       applyColor();
@@ -1325,7 +1322,7 @@
       colorIdx++;
       if (colorIdx >= testColors.length) {
         document.getElementById('colorOverlay').style.display = 'none';
-        document.body.classList.remove('lock-scroll');
+        lockFullViewport(false);
         document.getElementById('mainContainer').style.display = 'block';
       } else {
         applyColor();
@@ -1340,8 +1337,6 @@
     const touchStats = document.getElementById('touchStats');
     const floatingBar = document.getElementById('touchFloatingBar');
     const activeTouches = {};
-    // Hai điểm chạm cách nhau quá lâu (cảm ứng đứng hình) thì KHÔNG nối ô ở giữa,
-    // để vùng liệt không bị tô xanh oan.
     const TOUCH_GAP_MS = 120;
 
     let customCellSize = 30;
@@ -1349,7 +1344,6 @@
     let screenW = 0;
     let screenH = 0;
     let currentFingers = 0;
-    let prevStatusBarVal = null;
 
     function onSlideCellSize(val) {
       const sizePx = parseInt(val, 10) || 30;
@@ -1427,13 +1421,7 @@
 
     function startTouchTest() {
       document.getElementById('mainContainer').style.display = 'none';
-      document.body.classList.add('lock-scroll');
-
-      const metaStatus = document.getElementById('metaStatusBar');
-      if (metaStatus) {
-        prevStatusBarVal = metaStatus.getAttribute('content');
-        metaStatus.setAttribute('content', 'black-translucent');
-      }
+      lockFullViewport(true);
 
       const overlay = document.getElementById('touchOverlay');
       overlay.style.display = 'block';
@@ -1500,7 +1488,6 @@
       }
     }
 
-    // Đoạn thẳng (x1,y1)-(x2,y2) có đi qua hình chữ nhật b không (Liang-Barsky)
     function segmentHitsBox(x1, y1, x2, y2, b) {
       const dx = x2 - x1, dy = y2 - y1;
       const p = [-dx, dx, -dy, dy];
@@ -1523,7 +1510,6 @@
       return true;
     }
 
-    // Vuốt nhanh: đánh dấu mọi ô nằm trên đường đi giữa 2 điểm chạm liên tiếp
     function markSegment(x1, y1, x2, y2) {
       let changed = false;
       for (let i = 0; i < targetBoxes.length; i++) {
@@ -1550,14 +1536,7 @@
 
     function stopTouchTest() {
       document.getElementById('touchOverlay').style.display = 'none';
-      document.body.classList.remove('lock-scroll');
-
-      const metaStatus = document.getElementById('metaStatusBar');
-      if (metaStatus && prevStatusBarVal !== null) {
-        metaStatus.setAttribute('content', prevStatusBarVal);
-        prevStatusBarVal = null;
-      }
-
+      lockFullViewport(false);
       document.getElementById('mainContainer').style.display = 'block';
     }
 
@@ -1615,9 +1594,9 @@
     lineCanvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
 
     // --- 3. Test Camera: liệt kê đúng các camera máy báo, bấm nút nào mở camera đó ---
-    let camSelectedId = null;   // null = camera sau mặc định
-    let camReqId = 0;           // mỗi lần mở/đóng camera tăng 1 => lệnh cũ đang chờ tự hủy
-    let camList = [];           // danh sách camera đọc được lần gần nhất
+    let camSelectedId = null;
+    let camReqId = 0;
+    let camList = [];
 
     const CAM_RE = {
       desk: /desk|mặt bàn/i,
