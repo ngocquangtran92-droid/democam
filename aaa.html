@@ -290,7 +290,7 @@
       pointer-events: none;
     }
 
-    /* 2. Touch Canvas 2 Lớp Tràn 100% (Lớp dưới tô xanh #00ff00, lớp trên vẽ nét đen) */
+    /* 2. Touch Canvas 2 Lớp Kiểu Samsung (Viền quanh + 2 đường chéo chữ X, bỏ hàng đầu) */
     #touchOverlay {
       display: none;
       position: fixed;
@@ -517,8 +517,8 @@
             <span class="status-dot" id="badge-touch">Chưa test</span>
           </div>
           <div>
-            <div class="card-title">Cảm ứng tràn viền</div>
-            <div class="card-desc">Lưới 14×29 ô xanh lá & nét đen</div>
+            <div class="card-title">Cảm ứng kiểu Samsung</div>
+            <div class="card-desc">Ô viền quanh & 2 đường chéo X</div>
           </div>
         </button>
 
@@ -592,12 +592,12 @@
     <!-- 2. Panel Cảm ứng -->
     <div class="panel" id="panel-touch">
       <div class="panel-header">
-        <div class="panel-title">2. Test Cảm ứng Tràn Viền</div>
+        <div class="panel-title">2. Test Cảm ứng Kiểu Samsung</div>
         <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
-      <p class="note">Mở lưới 14×29 ô vuông nền trắng phủ kín sát 4 mép viền. Ô nào quét qua sẽ sáng xanh lá chuẩn Samsung, nét vẽ đen luôn nằm nổi phía trên.</p>
+      <p class="note">Hiển thị khung ô vuông quanh 4 viền (bỏ hàng trên cùng tránh dính thanh trạng thái iPhone) kèm 2 đường chéo chữ X. Vuốt qua ô nào sẽ sáng xanh lá #00ff00.</p>
       <div class="btn-row">
-        <button type="button" class="btn btn-primary" onclick="startTouchTest()">Mở lưới cảm ứng tràn viền</button>
+        <button type="button" class="btn btn-primary" onclick="startTouchTest()">Mở lưới cảm ứng Samsung</button>
       </div>
       <div class="btn-row">
         <button type="button" class="btn btn-danger" onclick="setStatus('touch', false)">LỖI ✕</button>
@@ -752,7 +752,7 @@
     <div id="colorHint">Đỏ (1/6) - Chạm để đổi màu</div>
   </div>
 
-  <!-- Overlay Fullscreen Cảm ứng Tràn Viền (2 Lớp Canvas Độc Lập) -->
+  <!-- Overlay Fullscreen Cảm ứng Kiểu Samsung (2 Lớp Canvas Độc Lập) -->
   <div id="touchOverlay">
     <canvas id="gridCanvas" class="touch-layer"></canvas>
     <canvas id="lineCanvas" class="touch-layer"></canvas>
@@ -780,7 +780,7 @@
 
     const testLabels = {
       screen: 'Màn hình & Điểm chết',
-      touch: 'Cảm ứng tràn viền',
+      touch: 'Cảm ứng kiểu Samsung',
       camera: 'Camera Trước / Sau',
       mic: 'Micro thu âm',
       speaker: 'Loa trên & Loa dưới',
@@ -1043,7 +1043,7 @@
       }
     }
 
-    // --- 2. Test Cảm ứng Tràn Viền (2 Lớp Canvas: Lớp dưới tô ô xanh #00ff00, Lớp trên vẽ nét đen) ---
+    // --- 2. Test Cảm ứng Kiểu Samsung (Ô quanh viền + 2 đường chéo X, bỏ hàng 0 tránh dính thanh trạng thái) ---
     const gridCanvas = document.getElementById('gridCanvas');
     const gridCtx = gridCanvas.getContext('2d');
     const lineCanvas = document.getElementById('lineCanvas');
@@ -1054,10 +1054,39 @@
 
     const COLS = 14;
     const ROWS = 29;
-    let gridCells = [];
+    let activeMask = []; // Xác định ô nào thuộc khung viền + 2 đường chéo chữ X
+    let gridCells = [];  // Lưu trạng thái ô đã được chạm
+    let totalTargetCells = 0;
     let screenW = 0;
     let screenH = 0;
     let currentFingers = 0;
+
+    function isTargetSamsungCell(r, c) {
+      // Bỏ hàng đầu tiên (r === 0) để không dính thanh trạng thái / Dynamic Island iPhone
+      if (r === 0) return false;
+
+      const minR = 1;
+      const maxR = ROWS - 1;
+      const minC = 0;
+      const maxC = COLS - 1;
+
+      // 1. Khung chữ nhật quanh 4 viền (từ hàng 1 đến hàng cuối)
+      if (r === minR || r === maxR || c === minC || c === maxC) {
+        return true;
+      }
+
+      // 2. Hai đường chéo chữ X nối 4 góc của khung (r từ 1..ROWS-1, c từ 0..COLS-1)
+      const normR = (r - minR) / (maxR - minR);
+      const normC = (c - minC) / (maxC - minC);
+      const expectedCol1 = Math.round(normR * (maxC - minC));
+      const expectedCol2 = Math.round((1 - normR) * (maxC - minC));
+
+      if (c === expectedCol1 || c === expectedCol2) {
+        return true;
+      }
+
+      return false;
+    }
 
     function getFullPhysicalHeight() {
       const h1 = window.innerHeight || 0;
@@ -1094,7 +1123,18 @@
     }
 
     function resetTouchGrid() {
+      activeMask = Array.from({ length: ROWS }, (_, r) =>
+        Array.from({ length: COLS }, (_, c) => isTargetSamsungCell(r, c))
+      );
       gridCells = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+
+      totalTargetCells = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (activeMask[r][c]) totalTargetCells++;
+        }
+      }
+
       currentFingers = 0;
       for (let key in activeTouches) {
         delete activeTouches[key];
@@ -1112,32 +1152,31 @@
       const cellW = screenW / COLS;
       const cellH = screenH / ROWS;
 
-      gridCtx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
-      gridCtx.lineWidth = 0.8;
-      gridCtx.beginPath();
-      for (let c = 0; c <= COLS; c++) {
-        const x = c * cellW;
-        gridCtx.moveTo(x, 0);
-        gridCtx.lineTo(x, screenH);
+      // Chỉ vẽ viền cho các ô nằm trên 4 cạnh viền và 2 đường chéo chữ X
+      gridCtx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+      gridCtx.lineWidth = 1;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (activeMask[r][c]) {
+            gridCtx.strokeRect(c * cellW + 0.5, r * cellH + 0.5, cellW - 1, cellH - 1);
+          }
+        }
       }
-      for (let r = 0; r <= ROWS; r++) {
-        const y = r * cellH;
-        gridCtx.moveTo(0, y);
-        gridCtx.lineTo(screenW, y);
-      }
-      gridCtx.stroke();
     }
 
     function markCellAt(x, y) {
       const col = Math.floor((x / screenW) * COLS);
       const row = Math.floor((y / screenH) * ROWS);
       if (row >= 0 && row < ROWS && col >= 0 && col < COLS) {
-        if (!gridCells[row][col]) {
+        if (activeMask[row][col] && !gridCells[row][col]) {
           gridCells[row][col] = true;
           const cellW = screenW / COLS;
           const cellH = screenH / ROWS;
           gridCtx.fillStyle = '#00ff00';
           gridCtx.fillRect(col * cellW + 0.5, row * cellH + 0.5, cellW - 1, cellH - 1);
+          gridCtx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+          gridCtx.lineWidth = 1;
+          gridCtx.strokeRect(col * cellW + 0.5, row * cellH + 0.5, cellW - 1, cellH - 1);
           updateTouchHUD();
         }
       }
@@ -1147,10 +1186,10 @@
       let filled = 0;
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
-          if (gridCells[r][c]) filled++;
+          if (activeMask[r][c] && gridCells[r][c]) filled++;
         }
       }
-      const pct = Math.round((filled / (ROWS * COLS)) * 100);
+      const pct = totalTargetCells > 0 ? Math.round((filled / totalTargetCells) * 100) : 0;
       touchStats.textContent = `${pct}% | ${currentFingers} ngón`;
     }
 
@@ -1251,7 +1290,6 @@
         analyser.fftSize = 256;
         source.connect(analyser);
 
-        // Node thu mẫu PCM trực tiếp để ghi âm 10 giây trên mọi bản iOS Safari
         micProcessorNode = micAudioCtx.createScriptProcessor(4096, 1, 1);
         const silentGain = micAudioCtx.createGain();
         silentGain.gain.value = 0;
