@@ -211,7 +211,7 @@
     .btn-play-rec.playing { background: var(--primary); color: #0b0f19; }
     .btn-row { display: flex; gap: 10px; margin-top: 14px; }
 
-    /* Tùy chỉnh kích thước ô cảm ứng Samsung */
+    /* Tùy chỉnh kích thước ô cảm ứng Samsung tự do */
     .size-picker {
       background: #0b0f19;
       border: 1px solid var(--border);
@@ -222,12 +222,21 @@
     .size-picker-label {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       font-size: 12px;
       color: var(--muted);
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
     .size-picker-label strong {
       color: var(--primary);
+      font-size: 13px;
+    }
+    .size-slider {
+      width: 100%;
+      accent-color: var(--primary);
+      height: 6px;
+      margin-bottom: 10px;
+      cursor: pointer;
     }
     .size-options {
       display: grid;
@@ -238,7 +247,7 @@
       background: var(--card);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 9px 6px;
+      padding: 8px 6px;
       border-radius: 10px;
       font-size: 12px;
       font-weight: 700;
@@ -329,7 +338,7 @@
       pointer-events: none;
     }
 
-    /* 2. Touch Canvas 2 Lớp Kiểu Samsung (Ô viền + 2 đường chéo chữ X nối tiếp không đè) */
+    /* 2. Touch Canvas 2 Lớp Kiểu Samsung */
     #touchOverlay {
       display: none;
       position: fixed;
@@ -634,17 +643,18 @@
         <div class="panel-title">2. Test Cảm ứng Kiểu Samsung</div>
         <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
-      <p class="note">Vẽ khung ô vuông quanh 4 viền (tự chừa lề thanh trạng thái) kèm 2 đường chéo chữ X nối tiếp nhau không đè. Vuốt qua ô nào sẽ sáng xanh lá #00ff00.</p>
+      <p class="note">Khung ô vuông bao quanh 4 viền (chừa lề thanh trạng thái) và 2 đường chéo chữ X bằng các thanh chữ nhật xếp chồng liên tiếp chuẩn Samsung *#0*#.</p>
       
       <div class="size-picker">
         <div class="size-picker-label">
-          <span>Kích thước ô cảm ứng:</span>
-          <strong id="cellSizeLabel">Chuẩn Samsung (30px)</strong>
+          <span>Kích thước ô (tùy chỉnh):</span>
+          <strong id="cellSizeLabel">30px (Chuẩn Samsung)</strong>
         </div>
+        <input type="range" class="size-slider" id="cellSizeSlider" min="16" max="50" step="2" value="30" oninput="onSlideCellSize(this.value)" />
         <div class="size-options">
-          <button type="button" class="size-opt" id="sizeOpt-24" onclick="setTouchCellSize(24, 'Nhỏ (24px)')">Nhỏ (24px)</button>
-          <button type="button" class="size-opt active" id="sizeOpt-30" onclick="setTouchCellSize(30, 'Chuẩn Samsung (30px)')">Chuẩn (30px)</button>
-          <button type="button" class="size-opt" id="sizeOpt-38" onclick="setTouchCellSize(38, 'Lớn (38px)')">Lớn (38px)</button>
+          <button type="button" class="size-opt" id="sizeOpt-22" onclick="setTouchCellSize(22)">Nhỏ (22px)</button>
+          <button type="button" class="size-opt active" id="sizeOpt-30" onclick="setTouchCellSize(30)">Chuẩn (30px)</button>
+          <button type="button" class="size-opt" id="sizeOpt-40" onclick="setTouchCellSize(40)">Lớn (40px)</button>
         </div>
       </div>
 
@@ -1095,7 +1105,7 @@
       }
     }
 
-    // --- 2. Test Cảm ứng Kiểu Samsung (Ô viền + 2 đường chéo X nối tiếp nhau không đè) ---
+    // --- 2. Test Cảm ứng Kiểu Samsung (*#0*#): Khung 4 viền + 2 đường chéo thanh ngang xếp bậc thang nối tiếp ---
     const gridCanvas = document.getElementById('gridCanvas');
     const gridCtx = gridCanvas.getContext('2d');
     const lineCanvas = document.getElementById('lineCanvas');
@@ -1104,18 +1114,25 @@
     const floatingBar = document.getElementById('touchFloatingBar');
     const activeTouches = {};
 
-    let customCellSize = 30; // Kích thước ô mặc định chuẩn Samsung (px)
+    let customCellSize = 30; // Kích thước ô tùy chỉnh (px)
     let targetBoxes = [];    // Danh sách các ô độc lập { x, y, w, h, hit }
     let screenW = 0;
     let screenH = 0;
     let currentFingers = 0;
 
-    function setTouchCellSize(sizePx, labelText) {
+    function onSlideCellSize(val) {
+      const sizePx = parseInt(val, 10) || 30;
       customCellSize = sizePx;
-      document.getElementById('cellSizeLabel').textContent = labelText;
+      const suffix = sizePx === 30 ? ' (Chuẩn Samsung)' : '';
+      document.getElementById('cellSizeLabel').textContent = `${sizePx}px${suffix}`;
       document.querySelectorAll('.size-opt').forEach(btn => btn.classList.remove('active'));
-      const activeBtn = document.getElementById(`sizeOpt-${sizePx}`);
-      if (activeBtn) activeBtn.classList.add('active');
+      const presetBtn = document.getElementById(`sizeOpt-${sizePx}`);
+      if (presetBtn) presetBtn.classList.add('active');
+    }
+
+    function setTouchCellSize(sizePx) {
+      document.getElementById('cellSizeSlider').value = sizePx;
+      onSlideCellSize(sizePx);
     }
 
     function buildSamsungBoxes(w, h, size) {
@@ -1124,48 +1141,52 @@
       const topOffset = size;
       const usableH = h - topOffset;
 
-      const cols = Math.max(4, Math.floor(w / size));
-      const rows = Math.max(6, Math.floor(usableH / size));
+      const cols = Math.max(5, Math.round(w / size));
+      const rows = Math.max(8, Math.round(usableH / size));
       const boxW = w / cols;
       const boxH = usableH / rows;
 
-      // 1. Vẽ 4 cạnh viền quanh màn hình
+      // 1. Vẽ khung chữ nhật 4 cạnh viền (bắt đầu từ topOffset)
       for (let c = 0; c < cols; c++) {
-        // Cạnh trên (bắt đầu từ topOffset)
         boxes.push({ x: c * boxW, y: topOffset, w: boxW, h: boxH, hit: false });
-        // Cạnh dưới
         boxes.push({ x: c * boxW, y: topOffset + (rows - 1) * boxH, w: boxW, h: boxH, hit: false });
       }
       for (let r = 1; r < rows - 1; r++) {
-        // Cạnh trái
         boxes.push({ x: 0, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
-        // Cạnh phải
         boxes.push({ x: (cols - 1) * boxW, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
       }
 
-      // 2. Vẽ 2 đường chéo chữ X: ô này nối tiếp sát ô kia, tuyệt đối không chồng đè lên nhau
-      const xStart = boxW;
-      const xEnd = w - boxW * 2;
-      const yStart = topOffset + boxH;
-      const yEnd = topOffset + usableH - boxH * 2;
+      // 2. Vẽ 2 đường chéo chữ X y hệt Samsung *#0*#:
+      // Các thanh chữ nhật ngang dẹt xếp sát nối tiếp nhau theo từng nấc dọc (không đè lên nhau), dịch ngang tạo bậc thang mịn
+      const innerLeft = boxW;
+      const innerRight = w - boxW;
+      const innerTop = topOffset + boxH;
+      const innerBottom = topOffset + usableH - boxH;
+      const innerW = innerRight - innerLeft;
+      const innerH = innerBottom - innerTop;
 
-      const spanX = Math.abs(xEnd - xStart);
-      const spanY = Math.abs(yEnd - yStart);
-      // Chọn số bước để khoảng cách giữa hai ô liên tiếp >= boxW (theo X) và >= boxH (theo Y)
-      const steps = Math.max(1, Math.floor(Math.min(spanX / boxW, spanY / boxH)));
+      // Bề rộng mỗi thanh chéo tương đương bề rộng 1 ô viền (boxW), chiều cao thanh dẹt (~45% ô viền)
+      const diagBoxW = boxW;
+      const diagCount = Math.max(4, Math.round(innerH / (boxH * 0.45)));
+      const diagBoxH = innerH / diagCount;
+      const travelX = Math.max(0, innerW - diagBoxW);
 
-      for (let i = 0; i <= steps; i++) {
-        const t = steps > 0 ? (i / steps) : 0;
-        const py = yStart + t * (yEnd - yStart);
+      for (let i = 0; i < diagCount; i++) {
+        // Tiến độ từ 0 (sát mép trên trong) đến 1 (sát mép dưới trong)
+        const t = diagCount > 1 ? (i / (diagCount - 1)) : 0.5;
+        const y = innerTop + i * diagBoxH;
 
         // Đường chéo 1: Trái-Trên -> Phải-Dưới
-        const px1 = xStart + t * (xEnd - xStart);
-        boxes.push({ x: px1, y: py, w: boxW, h: boxH, hit: false });
+        const x1 = innerLeft + t * travelX;
+        boxes.push({ x: x1, y: y, w: diagBoxW, h: diagBoxH, hit: false });
 
-        // Đường chéo 2: Phải-Trên -> Trái-Dưới (bỏ qua nếu trùng khít ô tâm của đường chéo 1)
-        const px2 = xEnd - t * (xEnd - xStart);
-        if (Math.abs(px2 - px1) >= boxW * 0.95) {
-          boxes.push({ x: px2, y: py, w: boxW, h: boxH, hit: false });
+        // Đường chéo 2: Phải-Trên -> Trái-Dưới
+        const x2 = innerLeft + (1 - t) * travelX;
+        // Tại tâm chữ X nơi 2 thanh giao nhau, gộp thành 1 ô duy nhất ở giữa để không đè viền lên nhau
+        if (Math.abs(x2 - x1) < diagBoxW * 0.85) {
+          boxes[boxes.length - 1].x = (x1 + x2) / 2;
+        } else {
+          boxes.push({ x: x2, y: y, w: diagBoxW, h: diagBoxH, hit: false });
         }
       }
 
@@ -1226,7 +1247,7 @@
         const b = targetBoxes[i];
         gridCtx.fillStyle = b.hit ? '#00ff00' : '#ffffff';
         gridCtx.fillRect(b.x, b.y, b.w, b.h);
-        gridCtx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+        gridCtx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
         gridCtx.lineWidth = 1;
         gridCtx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
       }
