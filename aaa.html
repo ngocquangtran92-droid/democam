@@ -489,12 +489,18 @@
       cursor: pointer;
     }
 
-    /* 3. Camera: 4 nút riêng (Trước / Sau chính / Siêu rộng / Tele) */
+    /* 3. Camera: nút tự sinh theo danh sách camera máy báo */
     .cam-mode-bar {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
       margin-bottom: 12px;
+    }
+    .cam-mode-bar .cam-empty {
+      grid-column: 1 / -1;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 8px 0;
     }
     .cam-mode-btn {
       -webkit-appearance: none;
@@ -518,13 +524,13 @@
       font-weight: 600;
       color: var(--muted);
       margin-top: 2px;
+      word-break: break-word;
     }
     .cam-mode-btn.active {
       border-color: var(--primary);
       background: var(--primary-soft);
       color: var(--primary);
     }
-    .cam-mode-btn.na { opacity: 0.45; }
     #cameraStatus.cam-warn { color: var(--danger); font-weight: 700; }
     .video-box {
       width: 100%;
@@ -808,11 +814,8 @@
         <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
 
-      <div class="cam-mode-bar">
-        <button type="button" class="cam-mode-btn" data-mode="front" onclick="selectCamera('front')">📷 Cam Trước</button>
-        <button type="button" class="cam-mode-btn active" data-mode="main" onclick="selectCamera('main')">📷 Cam Sau Chính</button>
-        <button type="button" class="cam-mode-btn" data-mode="ultra" onclick="selectCamera('ultra')">🔍 Cam Siêu Rộng<span class="cam-sub">Ultra Wide 0.5x</span></button>
-        <button type="button" class="cam-mode-btn" data-mode="tele" onclick="selectCamera('tele')">🔭 Cam Tele<span class="cam-sub">Telephoto 2x / 3x / 5x</span></button>
+      <div class="cam-mode-bar" id="camModeBar">
+        <div class="cam-empty">Đang đọc danh sách camera...</div>
       </div>
 
       <div class="video-box">
@@ -1143,7 +1146,7 @@
       const targetPanel = document.getElementById(`panel-${name}`);
       if (targetPanel) targetPanel.classList.add('active');
 
-      if (name === 'camera') { camMode = 'main'; openSelectedCamera(); }
+      if (name === 'camera') { camSelectedId = null; renderCameraButtons(null); openSelectedCamera(); }
       if (name === 'mic') startMic();
     }
 
@@ -1514,23 +1517,15 @@
     lineCanvas.addEventListener('touchend', handleTouchEnd, { passive: false });
     lineCanvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
 
-    // --- 3. Test Camera: 4 nút riêng (Trước / Sau chính / Siêu rộng / Tele) ---
-    // Bấm nút nào là mở đúng camera đó, kể cả bấm lại nút đang chọn để mở lại.
-    let camMode = 'main';      // 'front' | 'main' | 'ultra' | 'tele'
-    let camReqId = 0;          // mỗi lần mở/đóng camera tăng 1 => lệnh cũ đang chờ tự hủy
-    let camList = null;        // danh sách camera đã đọc (có nhãn)
-    let camListPromise = null;
-    let camProbed = false;     // đã mở thử 1 lần để xin quyền & lộ tên ống kính chưa
+    // --- 3. Test Camera: liệt kê đúng các camera máy báo, bấm nút nào mở camera đó ---
+    // Cách làm giống app.js chạy tốt: mở 1 camera trước, rồi ĐỌC danh sách camera KHI camera đang chạy
+    // (lúc đó Safari mới đưa đủ các ống kính + tên), sau đó mở từng camera theo deviceId.
+    // Mọi camera máy báo đều có nút riêng, không phụ thuộc việc đoán tên.
+    let camSelectedId = null;   // null = camera sau mặc định
+    let camReqId = 0;           // mỗi lần mở/đóng camera tăng 1 => lệnh cũ đang chờ tự hủy
+    let camList = [];           // danh sách camera đọc được lần gần nhất
 
-    const CAM_NAMES = {
-      front: 'Cam Trước',
-      main: 'Cam Sau Chính',
-      ultra: 'Cam Siêu Rộng',
-      tele: 'Cam Tele'
-    };
-
-    // Nhãn iOS thường là: Front Camera, Back Camera, Back Dual Wide Camera, Back Triple Camera,
-    // Back Ultra Wide Camera, Back Telephoto Camera, Desk View Camera (có thể được dịch theo ngôn ngữ máy)
+    // Chỉ dùng để đặt tên/icon cho đẹp. Không có tên khớp thì vẫn có nút (hiện đúng tên máy báo).
     const CAM_RE = {
       desk: /desk|mặt bàn/i,
       front: /front|user|selfie|truedepth|facetime|trước/i,
@@ -1539,59 +1534,37 @@
       virtual: /dual|triple|kép/i
     };
 
+    const CAM_KIND_INFO = {
+      back:    { icon: '📷', name: 'Cam Sau Chính', order: 0 },
+      ultra:   { icon: '🔍', name: 'Cam Siêu Rộng', order: 1 },
+      tele:    { icon: '🔭', name: 'Cam Tele', order: 2 },
+      front:   { icon: '🤳', name: 'Cam Trước', order: 3 },
+      virtual: { icon: '🔀', name: 'Cam Ghép (Dual/Triple)', order: 4 },
+      desk:    { icon: '🖥️', name: 'Desk View', order: 5 },
+      unknown: { icon: '📷', name: 'Camera', order: 6 }
+    };
+
     const camSleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
     function classifyCam(label) {
       const l = (label || '').trim();
       if (!l) return 'unknown';
-      if (CAM_RE.desk.test(l)) return 'desk';        // Desk View: không phải cam sau thường
+      if (CAM_RE.desk.test(l)) return 'desk';
       if (CAM_RE.front.test(l)) return 'front';
       if (CAM_RE.ultra.test(l)) return 'ultra';
       if (CAM_RE.tele.test(l)) return 'tele';
-      if (CAM_RE.virtual.test(l)) return 'virtual';  // Dual / Triple (camera ghép)
-      return 'back';                                  // "Back Camera" thường = cam chính
+      if (CAM_RE.virtual.test(l)) return 'virtual';
+      return 'back';
     }
 
-    function pickCamera(mode, cams) {
-      const withId = (types) => cams.find(d => d.deviceId && types.includes(classifyCam(d.label)));
-      if (mode === 'front') return withId(['front']);
-      if (mode === 'ultra') return withId(['ultra']);
-      if (mode === 'tele') return withId(['tele']);
-      return withId(['back']) || withId(['virtual']);   // cam chính: ưu tiên "Back Camera"
-    }
-
-    async function discoverCameras() {
-      const md = navigator.mediaDevices;
-      if (!md || !md.enumerateDevices) return [];
-      let cams = [];
+    async function readCameraList() {
       try {
-        cams = (await md.enumerateDevices()).filter(d => d.kind === 'videoinput');
-      } catch (e) {}
-
-      // Chưa cấp quyền thì nhãn trống: mở thử 1 luồng để xin quyền rồi đóng ngay
-      if (!cams.some(d => d.label) && !camProbed && md.getUserMedia) {
-        camProbed = true;
-        try {
-          const probe = await md.getUserMedia({ video: true, audio: false });
-          probe.getTracks().forEach(t => t.stop());
-          await camSleep(300);
-          cams = (await md.enumerateDevices()).filter(d => d.kind === 'videoinput');
-        } catch (e) {}
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+        const all = await navigator.mediaDevices.enumerateDevices();
+        return all.filter(d => d.kind === 'videoinput');
+      } catch (e) {
+        return [];
       }
-      camList = cams;
-      return cams;
-    }
-
-    function getCameraList(force) {
-      if (!force && camList && camList.some(d => d.label)) return Promise.resolve(camList);
-      if (!camListPromise) {
-        camListPromise = discoverCameras().finally(() => { camListPromise = null; });
-      }
-      return camListPromise;
-    }
-
-    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
-      navigator.mediaDevices.addEventListener('devicechange', () => { camList = null; });
     }
 
     function stopCameraStream() {
@@ -1620,40 +1593,50 @@
       el.classList.toggle('cam-warn', !!isWarn);
     }
 
-    function syncCameraPickerUI() {
-      document.querySelectorAll('.cam-mode-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.mode === camMode);
-      });
-    }
+    function renderCameraButtons(activeId) {
+      const bar = document.getElementById('camModeBar');
+      if (!bar) return;
+      bar.innerHTML = '';
 
-    function renderCameraInfo(cams) {
-      const listEl = document.getElementById('cameraList');
-      const hasLabels = cams.some(d => d.label);
-      if (listEl) {
-        if (!cams.length) {
-          listEl.textContent = '';
-        } else if (hasLabels) {
-          listEl.textContent = `Máy báo có ${cams.length} camera: ` + cams.map(d => d.label || '(không tên)').join(' · ');
-        } else {
-          listEl.textContent = 'Chưa đọc được tên camera (cần cấp quyền Camera cho trang).';
-        }
+      if (!camList.length) {
+        const empty = document.createElement('div');
+        empty.className = 'cam-empty';
+        empty.textContent = 'Đang đọc danh sách camera...';
+        bar.appendChild(empty);
+        return;
       }
-      document.querySelectorAll('.cam-mode-btn').forEach(b => {
-        const m = b.dataset.mode;
-        const missing = hasLabels && (m === 'ultra' || m === 'tele') && !pickCamera(m, cams);
-        b.classList.toggle('na', missing);
+
+      const items = camList
+        .map((d, i) => ({ d, i, kind: classifyCam(d.label) }))
+        .sort((a, b) => (CAM_KIND_INFO[a.kind].order - CAM_KIND_INFO[b.kind].order) || (a.i - b.i));
+
+      items.forEach(({ d, i, kind }) => {
+        const info = CAM_KIND_INFO[kind];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cam-mode-btn' + (d.deviceId && d.deviceId === activeId ? ' active' : '');
+        btn.dataset.id = d.deviceId;
+
+        const title = document.createElement('span');
+        title.textContent = `${info.icon} ${kind === 'unknown' ? 'Camera ' + (i + 1) : info.name}`;
+        const sub = document.createElement('span');
+        sub.className = 'cam-sub';
+        sub.textContent = d.label || '(không có tên)';
+
+        btn.appendChild(title);
+        btn.appendChild(sub);
+        btn.onclick = () => selectCamera(d.deviceId);
+        bar.appendChild(btn);
       });
     }
 
     async function openSelectedCamera() {
       const myId = ++camReqId;               // lệnh mới nhất; lệnh cũ sẽ tự bỏ
-      const mode = camMode;
-      const name = CAM_NAMES[mode] || 'Camera';
+      const wantId = camSelectedId;
       const videoEl = document.getElementById('camPreview');
       const say = (msg, warn) => { if (myId === camReqId) showCamStatus(msg, warn); };
       const stale = () => myId !== camReqId || !isCameraPanelOpen();
 
-      syncCameraPickerUI();
       const hadStream = stopCameraStream();
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1661,26 +1644,13 @@
         return;
       }
 
-      say(`Đang mở ${name}...`);
+      const wantDev = wantId ? camList.find(d => d.deviceId === wantId) : null;
+      const wantName = wantDev ? (wantDev.label || 'camera đã chọn') : 'camera sau mặc định';
+      say(`Đang mở ${wantName}...`);
 
-      // iOS cần một chút thời gian để nhả camera cũ, mở ngay dễ ra nhầm camera hoặc lỗi
-      if (hadStream) await camSleep(350);
+      // iOS cần một chút thời gian để nhả camera cũ
+      if (hadStream) await camSleep(300);
       if (stale()) return;
-
-      let cams = await getCameraList(false);
-      if (stale()) return;
-      renderCameraInfo(cams);
-
-      let dev = pickCamera(mode, cams);
-
-      // Siêu rộng / Tele mà máy không liệt kê: báo thật, KHÔNG mở bừa cam chính cho khỏi nhầm
-      if (!dev && (mode === 'ultra' || mode === 'tele')) {
-        const hasLabels = cams.some(d => d.label);
-        say(hasLabels
-          ? `${name}: Safari không liệt kê ống kính này (máy không có, hoặc module không được nhận). Xem danh sách camera bên dưới.`
-          : `${name}: chưa đọc được tên ống kính nên không biết cam nào là cam nào. Cấp quyền Camera rồi bấm lại.`, true);
-        return;
-      }
 
       let stream = null;
       let lastErr = null;
@@ -1689,19 +1659,11 @@
         if (attempt > 0) {
           await camSleep(400);
           if (stale()) return;
-          // ID cũ có thể đã đổi: đọc lại danh sách rồi chọn lại
-          if (lastErr && (lastErr.name === 'OverconstrainedError' || lastErr.name === 'NotFoundError')) {
-            cams = await getCameraList(true);
-            if (stale()) return;
-            renderCameraInfo(cams);
-            dev = pickCamera(mode, cams);
-            if (!dev && (mode === 'ultra' || mode === 'tele')) break;
-          }
         }
         try {
-          const video = dev
-            ? { deviceId: { exact: dev.deviceId } }
-            : { facingMode: { ideal: mode === 'front' ? 'user' : 'environment' } };
+          const video = { width: { ideal: 1280 }, height: { ideal: 720 } };
+          if (wantId) video.deviceId = { exact: wantId };
+          else video.facingMode = { ideal: 'environment' };
           stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
         } catch (e) {
           lastErr = e;
@@ -1709,7 +1671,7 @@
         }
       }
 
-      // Người dùng đã bấm nút khác / đóng panel trong lúc chờ: bỏ luồng này
+      // Đã bấm nút khác / đóng panel trong lúc chờ: bỏ luồng này
       if (stale()) {
         if (stream) stream.getTracks().forEach(t => t.stop());
         return;
@@ -1718,12 +1680,13 @@
       if (!stream) {
         const en = lastErr && lastErr.name;
         if (en === 'NotAllowedError' || en === 'SecurityError') {
-          say(`Không mở được ${name}: chưa có quyền Camera. Tải lại trang, bấm Cho phép (và mở qua HTTPS).`, true);
+          say('Không mở được camera: chưa có quyền Camera. Tải lại trang, bấm Cho phép (và mở qua HTTPS).', true);
         } else if (en === 'NotReadableError' || en === 'AbortError') {
-          say(`Không mở được ${name}: camera đang bận hoặc chưa nhả kịp. Bấm lại nút này để thử lại.`, true);
+          say(`Không mở được ${wantName}: camera đang bận hoặc lỗi phần cứng. Bấm lại nút này để thử lại.`, true);
         } else {
-          say(`Không mở được ${name}${en ? ' (' + en + ')' : ''}. Bấm lại nút này để thử lại.`, true);
+          say(`Không mở được ${wantName}${en ? ' (' + en + ')' : ''}. Bấm lại nút này để thử lại.`, true);
         }
+        renderCameraButtons(null);
         return;
       }
 
@@ -1732,25 +1695,29 @@
       try { await videoEl.play(); } catch (e) {}
       if (stale()) return;
 
-      // Kiểm tra camera thật sự mở ra có đúng loại đã bấm không
+      // Đọc danh sách camera KHI camera đang chạy (lúc này mới đủ ống kính)
+      const list = await readCameraList();
+      if (stale()) return;
+      if (list.length) camList = list;
+
       const track = stream.getVideoTracks()[0];
       const trackLabel = track ? (track.label || '') : '';
-      const got = classifyCam(trackLabel);
-      const expected = { front: ['front'], main: ['back', 'virtual', 'unknown'], ultra: ['ultra'], tele: ['tele'] }[mode];
-      const ok = !trackLabel || expected.includes(got);
+      const settings = (track && track.getSettings) ? track.getSettings() : {};
+      const activeId = settings.deviceId || wantId || null;
+      renderCameraButtons(activeId);
 
-      if (ok) {
-        say(`Đang hiển thị: ${trackLabel || name}`);
+      const infoEl = document.getElementById('cameraList');
+      if (infoEl) infoEl.textContent = camList.length ? `Máy báo có ${camList.length} camera (đọc khi camera đang chạy).` : '';
+
+      if (wantId && settings.deviceId && settings.deviceId !== wantId) {
+        say(`⚠️ Bạn chọn ${wantName} nhưng máy mở: ${trackLabel || 'camera khác'}. Bấm lại nút để thử lại.`, true);
       } else {
-        say(`⚠️ Bạn chọn ${name} nhưng máy mở: ${trackLabel}. Bấm lại nút để thử lại.`, true);
+        say(`Đang hiển thị: ${trackLabel || 'camera'}`);
       }
-
-      // Sau khi có quyền, đọc lại danh sách để lần bấm sau có đủ tên ống kính
-      getCameraList(false).then(list => { if (!stale()) renderCameraInfo(list); });
     }
 
-    function selectCamera(mode) {
-      camMode = mode;
+    function selectCamera(deviceId) {
+      camSelectedId = deviceId || null;
       openSelectedCamera();
     }
 
