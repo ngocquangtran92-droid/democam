@@ -7,22 +7,69 @@
   <!-- Cấu hình chạy tràn viền 100% khi Thêm vào Màn hình chính iPhone -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Test iPhone" />
-  <meta name="theme-color" content="#0b0f19" />
+  <meta name="theme-color" content="#f1f5f9" id="metaThemeColor" />
 
   <title>iPhone Hardware Web Test</title>
   <style>
     :root {
+      /* Giao diện Sáng chuẩn Apple iOS (Mặc định) */
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --surface-sub: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0284c7;
+      --primary-soft: rgba(2, 132, 199, 0.12);
+      --primary-text: #ffffff;
+      --success: #16a34a;
+      --success-soft: rgba(22, 163, 74, 0.14);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.12);
+      --ghost-bg: #e2e8f0;
+      --shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+
+    /* Giao diện Xanh Pro dịu mắt */
+    body.theme-blue {
+      --bg: #e0f2fe;
+      --card: #ffffff;
+      --surface-sub: #f0f9ff;
+      --border: #bae6fd;
+      --text: #0c4a6e;
+      --muted: #0369a1;
+      --primary: #0284c7;
+      --primary-soft: rgba(2, 132, 199, 0.14);
+      --primary-text: #ffffff;
+      --success: #15803d;
+      --success-soft: rgba(21, 128, 61, 0.14);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.12);
+      --ghost-bg: #bae6fd;
+      --shadow: 0 4px 14px rgba(2, 132, 199, 0.08);
+    }
+
+    /* Giao diện Tối (Dark Mode) */
+    body.theme-dark {
       --bg: #0b0f19;
       --card: #151c2c;
-      --border: rgba(255, 255, 255, 0.08);
+      --surface-sub: #0b0f19;
+      --border: rgba(255, 255, 255, 0.09);
       --text: #f8fafc;
       --muted: #94a3b8;
       --primary: #38bdf8;
+      --primary-soft: rgba(56, 189, 248, 0.15);
+      --primary-text: #0b0f19;
       --success: #22c55e;
+      --success-soft: rgba(34, 197, 94, 0.18);
       --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.18);
+      --ghost-bg: rgba(255, 255, 255, 0.09);
+      --shadow: none;
     }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -38,6 +85,7 @@
       min-height: 100%;
       width: 100%;
       overflow-x: hidden;
+      transition: background 0.2s ease, color 0.2s ease;
     }
     body {
       padding: calc(env(safe-area-inset-top, 20px) + 10px) 16px calc(env(safe-area-inset-bottom, 20px) + 24px);
@@ -55,33 +103,53 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 6px 0 14px;
       border-bottom: 1px solid var(--border);
       margin-bottom: 14px;
     }
     header h1 {
-      font-size: 19px;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .theme-btn {
+      font-size: 11px;
       font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      box-shadow: var(--shadow);
     }
     .fps-badge {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
-      padding: 4px 10px;
+      padding: 5px 10px;
       border-radius: 999px;
-      background: rgba(56, 189, 248, 0.15);
+      background: var(--primary-soft);
       color: var(--primary);
       font-variant-numeric: tabular-nums;
     }
     .pwa-banner {
       display: none;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
       border-radius: 14px;
       padding: 10px 12px;
       margin-bottom: 14px;
       font-size: 12px;
       line-height: 1.45;
-      color: #e0f2fe;
+      color: var(--text);
+      box-shadow: var(--shadow);
     }
     .pwa-banner strong {
       color: var(--primary);
@@ -104,16 +172,21 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-height: 108px;
+      min-height: 110px;
+      box-shadow: var(--shadow);
+      transition: transform 0.12s ease, border-color 0.2s ease;
     }
     .test-card:active {
-      opacity: 0.8;
+      transform: scale(0.98);
+      opacity: 0.9;
     }
     .test-card.passed {
-      border-color: rgba(34, 197, 94, 0.65);
+      border-color: var(--success);
+      border-width: 1.5px;
     }
     .test-card.failed {
-      border-color: rgba(239, 68, 68, 0.65);
+      border-color: var(--danger);
+      border-width: 1.5px;
     }
     .card-top {
       display: flex;
@@ -122,10 +195,10 @@
       margin-bottom: 10px;
     }
     .icon-box {
-      width: 38px;
+      width: 40px;
       height: 34px;
       border-radius: 10px;
-      background: rgba(56, 189, 248, 0.12);
+      background: var(--primary-soft);
       color: var(--primary);
       display: flex;
       align-items: center;
@@ -138,15 +211,18 @@
       font-weight: 700;
       padding: 3px 8px;
       border-radius: 999px;
-      background: rgba(148, 163, 184, 0.15);
+      background: var(--surface-sub);
+      border: 1px solid var(--border);
       color: var(--muted);
     }
     .test-card.passed .status-dot {
-      background: rgba(34, 197, 94, 0.18);
+      background: var(--success-soft);
+      border-color: transparent;
       color: var(--success);
     }
     .test-card.failed .status-dot {
-      background: rgba(239, 68, 68, 0.18);
+      background: var(--danger-soft);
+      border-color: transparent;
       color: var(--danger);
     }
     .card-title {
@@ -173,6 +249,7 @@
       border-radius: 20px;
       padding: 18px;
       margin-top: 4px;
+      box-shadow: var(--shadow);
     }
     .panel.active {
       display: block;
@@ -185,7 +262,7 @@
     }
     .panel-title {
       font-size: 17px;
-      font-weight: 700;
+      font-weight: 800;
     }
     .btn {
       padding: 13px 16px;
@@ -199,21 +276,21 @@
       justify-content: center;
       gap: 6px;
     }
-    .btn:active { opacity: 0.8; }
-    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .btn-primary { background: var(--primary); color: #0b0f19; width: 100%; }
-    .btn-success { background: var(--success); color: #0b0f19; flex: 1; }
-    .btn-danger { background: rgba(239, 68, 68, 0.18); color: var(--danger); flex: 1; border: 1px solid rgba(239, 68, 68, 0.3); }
-    .btn-ghost { background: rgba(255,255,255,0.08); color: var(--text); }
-    .btn-rec { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); flex: 1; }
+    .btn:active { opacity: 0.85; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: var(--primary-text); width: 100%; }
+    .btn-success { background: var(--success); color: #ffffff; flex: 1; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); flex: 1; border: 1px solid rgba(220, 38, 38, 0.3); }
+    .btn-ghost { background: var(--ghost-bg); color: var(--text); }
+    .btn-rec { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(220, 38, 38, 0.35); flex: 1; }
     .btn-rec.recording { background: var(--danger); color: #ffffff; }
-    .btn-play-rec { background: rgba(56, 189, 248, 0.18); color: var(--primary); border: 1px solid rgba(56, 189, 248, 0.4); flex: 1; }
-    .btn-play-rec.playing { background: var(--primary); color: #0b0f19; }
+    .btn-play-rec { background: var(--primary-soft); color: var(--primary); border: 1px solid rgba(2, 132, 199, 0.35); flex: 1; }
+    .btn-play-rec.playing { background: var(--primary); color: var(--primary-text); }
     .btn-row { display: flex; gap: 10px; margin-top: 14px; }
 
     /* Tùy chỉnh kích thước ô cảm ứng Samsung tự do */
     .size-picker {
-      background: #0b0f19;
+      background: var(--surface-sub);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 12px;
@@ -254,7 +331,7 @@
       cursor: pointer;
     }
     .size-opt.active {
-      background: rgba(56, 189, 248, 0.18);
+      background: var(--primary-soft);
       border-color: var(--primary);
       color: var(--primary);
     }
@@ -268,7 +345,7 @@
       right: 0;
       bottom: 0;
       z-index: 9998;
-      background: rgba(0, 0, 0, 0.82);
+      background: rgba(15, 23, 42, 0.65);
       align-items: center;
       justify-content: center;
       padding: 16px;
@@ -283,10 +360,11 @@
       border: 1px solid var(--border);
       border-radius: 20px;
       padding: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
     }
     .input-field {
       width: 100%;
-      background: #0b0f19;
+      background: var(--surface-sub);
       border: 1px solid var(--border);
       color: var(--text);
       padding: 11px 12px;
@@ -300,7 +378,7 @@
     .report-preview {
       width: 100%;
       height: 210px;
-      background: #0b0f19;
+      background: var(--surface-sub);
       border: 1px solid var(--border);
       color: var(--text);
       padding: 12px;
@@ -329,7 +407,7 @@
       touch-action: none;
     }
     #colorHint {
-      background: rgba(0, 0, 0, 0.6);
+      background: rgba(0, 0, 0, 0.65);
       color: #fff;
       padding: 10px 18px;
       border-radius: 999px;
@@ -405,7 +483,7 @@
     .video-box {
       width: 100%;
       aspect-ratio: 3/4;
-      background: #000;
+      background: #0f172a;
       border-radius: 14px;
       overflow: hidden;
       margin-bottom: 12px;
@@ -418,7 +496,8 @@
 
     /* 4. Mic Visualizer & Record */
     .meter-wrap {
-      background: #0b0f19;
+      background: var(--surface-sub);
+      border: 1px solid var(--border);
       border-radius: 14px;
       padding: 16px;
       margin-bottom: 12px;
@@ -426,7 +505,7 @@
     .meter-bar-bg {
       width: 100%;
       height: 22px;
-      background: rgba(255,255,255,0.08);
+      background: var(--border);
       border-radius: 999px;
       overflow: hidden;
       margin: 10px 0;
@@ -451,14 +530,17 @@
       margin-bottom: 12px;
     }
     .speaker-warning {
-      color: #fde68a;
+      color: #b45309;
       background: rgba(245, 158, 11, 0.12);
       border: 1px solid rgba(245, 158, 11, 0.35);
       border-radius: 10px;
       padding: 10px 12px;
     }
+    body.theme-dark .speaker-warning {
+      color: #fde68a;
+    }
     .spk-btn {
-      background: #0b0f19;
+      background: var(--surface-sub);
       border: 1px solid var(--border);
       color: var(--text);
       padding: 14px 8px;
@@ -478,7 +560,7 @@
     }
     .spk-btn.playing {
       border-color: var(--primary);
-      background: rgba(56, 189, 248, 0.16);
+      background: var(--primary-soft);
       color: var(--primary);
     }
     .spk-btn.playing span.sub {
@@ -497,7 +579,7 @@
       height: 170px;
       border-radius: 50%;
       border: 2px solid var(--border);
-      background: #0b0f19;
+      background: var(--surface-sub);
       position: relative;
       margin-bottom: 16px;
       display: flex;
@@ -508,7 +590,7 @@
       width: 44px;
       height: 44px;
       border-radius: 50%;
-      border: 1px dashed rgba(255,255,255,0.25);
+      border: 1px dashed var(--muted);
     }
     .bubble {
       width: 28px;
@@ -524,7 +606,8 @@
       width: 100%;
     }
     .axis-item {
-      background: #0b0f19;
+      background: var(--surface-sub);
+      border: 1px solid var(--border);
       padding: 10px;
       border-radius: 10px;
       text-align: center;
@@ -537,8 +620,11 @@
 <body>
   <div class="container" id="mainContainer">
     <header>
-      <h1>iPhone Web Diagnostics</h1>
-      <div class="fps-badge" id="fpsBadge">Đang đo FPS...</div>
+      <h1>iPhone Diagnostics</h1>
+      <div class="header-right">
+        <button type="button" class="theme-btn" id="themeToggleBtn" onclick="cycleTheme()">🎨 Sáng</button>
+        <div class="fps-badge" id="fpsBadge">Đo FPS...</div>
+      </div>
     </header>
 
     <div class="pwa-banner" id="pwaBanner">
@@ -821,11 +907,41 @@
     <div class="touch-floating-bar" id="touchFloatingBar">
       <span class="hud-stat" id="touchStats">0% | 0 ngón</span>
       <button type="button" class="hud-btn" style="background:rgba(255,255,255,0.16); color:#fff;" onclick="resetTouchGrid()">Xóa</button>
-      <button type="button" class="hud-btn" style="background:var(--success); color:#0b0f19;" onclick="stopTouchTest()">Xong</button>
+      <button type="button" class="hud-btn" style="background:var(--success); color:#ffffff;" onclick="stopTouchTest()">Xong</button>
     </div>
   </div>
 
   <script>
+    // --- Quản lý chuyển đổi giao diện màu sắc (Sáng / Xanh Pro / Tối) ---
+    const themes = [
+      { id: 'light', className: '', label: '🎨 Sáng', statusBar: 'default', themeColor: '#f1f5f9' },
+      { id: 'blue', className: 'theme-blue', label: '🎨 Xanh Pro', statusBar: 'default', themeColor: '#e0f2fe' },
+      { id: 'dark', className: 'theme-dark', label: '🎨 Tối', statusBar: 'black-translucent', themeColor: '#0b0f19' }
+    ];
+    let currentThemeIdx = 0;
+
+    function applyTheme(idx) {
+      currentThemeIdx = idx;
+      const t = themes[idx];
+      document.body.classList.remove('theme-blue', 'theme-dark');
+      if (t.className) document.body.classList.add(t.className);
+      document.getElementById('themeToggleBtn').textContent = t.label;
+      const metaTheme = document.getElementById('metaThemeColor');
+      if (metaTheme) metaTheme.setAttribute('content', t.themeColor);
+      try { localStorage.setItem('diag_theme_id', t.id); } catch (e) {}
+    }
+
+    function cycleTheme() {
+      applyTheme((currentThemeIdx + 1) % themes.length);
+    }
+
+    // Khôi phục giao diện đã chọn (mặc định là Sáng)
+    try {
+      const savedTheme = localStorage.getItem('diag_theme_id');
+      const foundIdx = themes.findIndex(t => t.id === savedTheme);
+      if (foundIdx >= 0) applyTheme(foundIdx);
+    } catch (e) {}
+
     const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
     if (!isStandalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
       document.getElementById('pwaBanner').style.display = 'block';
@@ -861,7 +977,7 @@
       if (elapsed >= 1000) {
         const measuredFps = Math.round((frameCount * 1000) / elapsed);
         latestFps = `${measuredFps} FPS`;
-        fpsBadge.textContent = `Trang web: ${latestFps}`;
+        fpsBadge.textContent = latestFps;
         frameCount = 0;
         lastFpsTime = now;
         fpsSampleSeconds++;
@@ -1105,7 +1221,7 @@
       }
     }
 
-    // --- 2. Test Cảm ứng Kiểu Samsung (*#0*#): Khung 4 viền + 2 đường chéo thanh ngang xếp bậc thang nối tiếp ---
+    // --- 2. Test Cảm ứng Kiểu Samsung (*#0*#) ---
     const gridCanvas = document.getElementById('gridCanvas');
     const gridCtx = gridCanvas.getContext('2d');
     const lineCanvas = document.getElementById('lineCanvas');
@@ -1114,8 +1230,8 @@
     const floatingBar = document.getElementById('touchFloatingBar');
     const activeTouches = {};
 
-    let customCellSize = 30; // Kích thước ô tùy chỉnh (px)
-    let targetBoxes = [];    // Danh sách các ô độc lập { x, y, w, h, hit }
+    let customCellSize = 30;
+    let targetBoxes = [];
     let screenW = 0;
     let screenH = 0;
     let currentFingers = 0;
@@ -1137,7 +1253,6 @@
 
     function buildSamsungBoxes(w, h, size) {
       const boxes = [];
-      // Chừa 1 hàng trên cùng (~size px) để không dính thanh trạng thái / Dynamic Island
       const topOffset = size;
       const usableH = h - topOffset;
 
@@ -1146,7 +1261,7 @@
       const boxW = w / cols;
       const boxH = usableH / rows;
 
-      // 1. Vẽ khung chữ nhật 4 cạnh viền (bắt đầu từ topOffset)
+      // 1. Khung chữ nhật 4 cạnh viền
       for (let c = 0; c < cols; c++) {
         boxes.push({ x: c * boxW, y: topOffset, w: boxW, h: boxH, hit: false });
         boxes.push({ x: c * boxW, y: topOffset + (rows - 1) * boxH, w: boxW, h: boxH, hit: false });
@@ -1156,8 +1271,7 @@
         boxes.push({ x: (cols - 1) * boxW, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
       }
 
-      // 2. Vẽ 2 đường chéo chữ X y hệt Samsung *#0*#:
-      // Các thanh chữ nhật ngang dẹt xếp sát nối tiếp nhau theo từng nấc dọc (không đè lên nhau), dịch ngang tạo bậc thang mịn
+      // 2. Hai đường chéo chữ X: các thanh ngang dẹt xếp chồng liên tiếp không đè
       const innerLeft = boxW;
       const innerRight = w - boxW;
       const innerTop = topOffset + boxH;
@@ -1165,24 +1279,19 @@
       const innerW = innerRight - innerLeft;
       const innerH = innerBottom - innerTop;
 
-      // Bề rộng mỗi thanh chéo tương đương bề rộng 1 ô viền (boxW), chiều cao thanh dẹt (~45% ô viền)
       const diagBoxW = boxW;
       const diagCount = Math.max(4, Math.round(innerH / (boxH * 0.45)));
       const diagBoxH = innerH / diagCount;
       const travelX = Math.max(0, innerW - diagBoxW);
 
       for (let i = 0; i < diagCount; i++) {
-        // Tiến độ từ 0 (sát mép trên trong) đến 1 (sát mép dưới trong)
         const t = diagCount > 1 ? (i / (diagCount - 1)) : 0.5;
         const y = innerTop + i * diagBoxH;
 
-        // Đường chéo 1: Trái-Trên -> Phải-Dưới
         const x1 = innerLeft + t * travelX;
         boxes.push({ x: x1, y: y, w: diagBoxW, h: diagBoxH, hit: false });
 
-        // Đường chéo 2: Phải-Trên -> Trái-Dưới
         const x2 = innerLeft + (1 - t) * travelX;
-        // Tại tâm chữ X nơi 2 thanh giao nhau, gộp thành 1 ô duy nhất ở giữa để không đè viền lên nhau
         if (Math.abs(x2 - x1) < diagBoxW * 0.85) {
           boxes[boxes.length - 1].x = (x1 + x2) / 2;
         } else {
