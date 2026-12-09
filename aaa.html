@@ -265,7 +265,7 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 
-    /* 1. Fullscreen Color Test tràn kín qua cả vùng thanh Home dưới */
+    /* 1. Fullscreen Color Test */
     #colorOverlay {
       display: none;
       position: fixed;
@@ -291,7 +291,7 @@
       pointer-events: none;
     }
 
-    /* 2. Touch Canvas Tràn 100% Kể Cả Cạnh Đáy */
+    /* 2. Touch Canvas Tràn 100% */
     #touchOverlay {
       display: none;
       position: fixed;
@@ -420,6 +420,9 @@
       background: rgba(56, 189, 248, 0.16);
       color: var(--primary);
     }
+    .spk-btn.playing span.sub {
+      color: var(--primary);
+    }
 
     /* 6. Gyroscope Level */
     .gyro-box {
@@ -535,7 +538,7 @@
           </div>
           <div>
             <div class="card-title">Loa Trên & Loa Dưới</div>
-            <div class="card-desc">Tách riêng từng kênh Stereo</div>
+            <div class="card-desc">Tách riêng WAV Stereo</div>
           </div>
         </button>
 
@@ -637,22 +640,22 @@
       </div>
       
       <div class="speaker-main-pair">
-        <button type="button" class="spk-btn" onclick="playIsolatedTone(650, 'top', this)">
+        <button type="button" class="spk-btn" onclick="playWavStereo(750, 'top', this)">
           🔊 Chỉ Loa Trên
           <span class="sub">Loa thoại (Kênh Trái)</span>
         </button>
-        <button type="button" class="spk-btn" onclick="playIsolatedTone(650, 'bottom', this)">
+        <button type="button" class="spk-btn" onclick="playWavStereo(750, 'bottom', this)">
           🔊 Chỉ Loa Dưới
           <span class="sub">Loa đáy (Kênh Phải)</span>
         </button>
       </div>
 
       <div class="speaker-sub-grid">
-        <button type="button" class="spk-btn" onclick="playIsolatedTone(250, 'both', this)">
+        <button type="button" class="spk-btn" onclick="playWavStereo(250, 'both', this)">
           2 loa Trầm
           <span class="sub">250Hz</span>
         </button>
-        <button type="button" class="spk-btn" onclick="playIsolatedTone(3500, 'both', this)">
+        <button type="button" class="spk-btn" onclick="playWavStereo(3500, 'both', this)">
           2 loa Cao
           <span class="sub">3.5kHz</span>
         </button>
@@ -663,7 +666,7 @@
       </div>
 
       <p class="note">
-        <strong>Lưu ý:</strong> Nếu vẫn nghe cả 2 loa, hãy kiểm tra <em>Cài đặt &rarr; Trợ năng &rarr; Âm thanh &amp; Hình ảnh</em> và đảm bảo <strong>Âm thanh đơn sắc (Mono Audio)</strong> đang <strong>TẮT</strong>.
+        <strong>Lưu ý quan trọng:</strong> Sử dụng luồng âm thanh WAV Stereo gốc. Nếu vẫn nghe cả 2 loa phát cùng lúc, hãy kiểm tra <em>Cài đặt &rarr; Trợ năng &rarr; Âm thanh &amp; Hình ảnh</em> và tắt mục <strong>Âm thanh đơn sắc (Mono Audio)</strong>.
       </p>
       <div class="btn-row">
         <button type="button" class="btn btn-danger" onclick="setStatus('speaker', false)">LỖI ✕</button>
@@ -791,13 +794,6 @@
     let micAudioCtx = null;
     let micAnimId = null;
     let facingMode = 'environment';
-
-    let spkAudioCtx = null;
-    let spkOsc = null;
-    let spkTopGain = null;
-    let spkBottomGain = null;
-    let spkPulseGain = null;
-    let beepTimer = null;
 
     function stopHardwareStreams() {
       if (currentStream) {
@@ -973,7 +969,7 @@
       }
     }
 
-    // --- 2. Test Cảm ứng Tràn Viền Kể Cả Cạnh Đáy ---
+    // --- 2. Test Cảm ứng Tràn Viền ---
     const touchCanvas = document.getElementById('touchCanvas');
     const ctx = touchCanvas.getContext('2d');
     const touchStats = document.getElementById('touchStats');
@@ -988,7 +984,6 @@
     let currentFingers = 0;
 
     function getFullPhysicalHeight() {
-      // Lấy chiều cao thực tế lớn nhất trên iOS để phủ kín cả dải Home Indicator dưới đáy
       const h1 = window.innerHeight || 0;
       const h2 = document.documentElement.clientHeight || 0;
       const h3 = isStandalone ? (window.screen.height || 0) : 0;
@@ -1172,81 +1167,92 @@
       }
     }
 
-    // --- 5. Test Tách Biệt Loa Trên & Loa Dưới ---
-    function ensureSpeakerEngine() {
-      if (spkAudioCtx) return;
-      const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-      spkAudioCtx = new AudioCtxClass();
+    // --- 5. Tạo file WAV Stereo 2 kênh thuần túy (Tách biệt 100% Loa Trên & Loa Dưới trên iOS) ---
+    let activeAudioEl = null;
+    let activeBlobUrl = null;
 
-      try {
-        spkAudioCtx.destination.channelCountMode = 'explicit';
-        spkAudioCtx.destination.channelInterpretation = 'speakers';
-        if (spkAudioCtx.destination.maxChannelCount >= 2) {
-          spkAudioCtx.destination.channelCount = 2;
+    function buildStereoWavUrl(freq, targetSpeaker) {
+      const sampleRate = 44100;
+      const durationSec = 1.4; // 1 chu kỳ gồm 2 nhịp Bíp - Bíp lặp lại
+      const numSamples = Math.floor(sampleRate * durationSec);
+      const numChannels = 2; // Stereo 2 kênh
+      const bytesPerSample = 2; // 16-bit PCM
+      const dataSize = numSamples * numChannels * bytesPerSample;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+
+      function writeStr(offset, str) {
+        for (let i = 0; i < str.length; i++) {
+          view.setUint8(offset + i, str.charCodeAt(i));
         }
-      } catch (e) {}
+      }
 
-      spkOsc = spkAudioCtx.createOscillator();
-      spkOsc.type = 'sine';
-      spkOsc.frequency.value = 650;
+      // Header chuẩn WAV PCM 16-bit Stereo
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, numChannels, true); // 2 channels
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
+      view.setUint16(32, numChannels * bytesPerSample, true);
+      view.setUint16(34, 16, true); // 16-bit
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
 
-      const merger = spkAudioCtx.createChannelMerger(2);
-      spkTopGain = spkAudioCtx.createGain();
-      spkBottomGain = spkAudioCtx.createGain();
-      spkPulseGain = spkAudioCtx.createGain();
+      const amp = freq >= 3000 ? 0.45 : 0.85;
+      let offset = 44;
 
-      spkTopGain.gain.value = 0;
-      spkBottomGain.gain.value = 0;
-      spkPulseGain.gain.value = 0;
+      for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        // Tạo 2 nhịp bíp ngắn rõ ràng trong 1.4 giây (0.0-0.25s và 0.4-0.65s)
+        const inBeep1 = (t >= 0.02 && t <= 0.26);
+        const inBeep2 = (t >= 0.40 && t <= 0.64);
+        const envelope = (inBeep1 || inBeep2) ? 1.0 : 0.0;
 
-      spkOsc.connect(spkPulseGain);
-      spkPulseGain.connect(spkTopGain);
-      spkPulseGain.connect(spkBottomGain);
+        const wave = Math.sin(2 * Math.PI * freq * t) * amp * envelope;
+        const pcmVal = Math.max(-32767, Math.min(32767, Math.round(wave * 32767)));
 
-      spkTopGain.connect(merger, 0, 0);
-      spkBottomGain.connect(merger, 0, 1);
-      merger.connect(spkAudioCtx.destination);
+        // Kênh Trái (Left = Loa Trên): bằng 0 tuyệt đối nếu chỉ chọn 'bottom'
+        const leftSample = (targetSpeaker === 'top' || targetSpeaker === 'both') ? pcmVal : 0;
+        // Kênh Phải (Right = Loa Dưới): bằng 0 tuyệt đối nếu chỉ chọn 'top'
+        const rightSample = (targetSpeaker === 'bottom' || targetSpeaker === 'both') ? pcmVal : 0;
 
-      spkOsc.start();
+        view.setInt16(offset, leftSample, true);
+        view.setInt16(offset + 2, rightSample, true);
+        offset += 4;
+      }
+
+      const blob = new Blob([buffer], { type: 'audio/wav' });
+      return URL.createObjectURL(blob);
     }
 
-    function playIsolatedTone(freq, targetSpeaker, btnEl) {
+    function playWavStereo(freq, targetSpeaker, btnEl) {
+      stopTone();
       document.querySelectorAll('.spk-btn').forEach(b => b.classList.remove('playing'));
       if (btnEl) btnEl.classList.add('playing');
 
-      ensureSpeakerEngine();
-      if (spkAudioCtx.state === 'suspended') {
-        spkAudioCtx.resume();
-      }
-
-      const now = spkAudioCtx.currentTime;
-      const maxVol = freq >= 3000 ? 0.25 : 0.6;
-
-      spkOsc.frequency.setValueAtTime(freq, now);
-      spkTopGain.gain.setValueAtTime((targetSpeaker === 'top' || targetSpeaker === 'both') ? maxVol : 0, now);
-      spkBottomGain.gain.setValueAtTime((targetSpeaker === 'bottom' || targetSpeaker === 'both') ? maxVol : 0, now);
-
-      if (beepTimer) clearInterval(beepTimer);
-      let isOn = true;
-      spkPulseGain.gain.setValueAtTime(1, now);
-      beepTimer = setInterval(() => {
-        if (!spkAudioCtx) return;
-        isOn = !isOn;
-        spkPulseGain.gain.setTargetAtTime(isOn ? 1 : 0, spkAudioCtx.currentTime, 0.015);
-      }, 350);
+      activeBlobUrl = buildStereoWavUrl(freq, targetSpeaker);
+      activeAudioEl = new Audio(activeBlobUrl);
+      activeAudioEl.loop = true;
+      activeAudioEl.playsInline = true;
+      activeAudioEl.play().catch(() => {});
     }
 
     function stopTone() {
       document.querySelectorAll('.spk-btn').forEach(b => b.classList.remove('playing'));
-      if (beepTimer) {
-        clearInterval(beepTimer);
-        beepTimer = null;
+      if (activeAudioEl) {
+        try {
+          activeAudioEl.pause();
+          activeAudioEl.src = '';
+        } catch (e) {}
+        activeAudioEl = null;
       }
-      if (spkAudioCtx && spkPulseGain && spkTopGain && spkBottomGain) {
-        const now = spkAudioCtx.currentTime;
-        spkPulseGain.gain.setValueAtTime(0, now);
-        spkTopGain.gain.setValueAtTime(0, now);
-        spkBottomGain.gain.setValueAtTime(0, now);
+      if (activeBlobUrl) {
+        try { URL.revokeObjectURL(activeBlobUrl); } catch (e) {}
+        activeBlobUrl = null;
       }
     }
 
