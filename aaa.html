@@ -211,6 +211,45 @@
     .btn-play-rec.playing { background: var(--primary); color: #0b0f19; }
     .btn-row { display: flex; gap: 10px; margin-top: 14px; }
 
+    /* Tùy chỉnh kích thước ô cảm ứng Samsung */
+    .size-picker {
+      background: #0b0f19;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    .size-picker-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .size-picker-label strong {
+      color: var(--primary);
+    }
+    .size-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .size-opt {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 6px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .size-opt.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
     /* Report Modal */
     .modal-backdrop {
       display: none;
@@ -290,7 +329,7 @@
       pointer-events: none;
     }
 
-    /* 2. Touch Canvas 2 Lớp Kiểu Samsung (Viền quanh + 2 đường chéo chữ X, bỏ hàng đầu) */
+    /* 2. Touch Canvas 2 Lớp Kiểu Samsung (Ô viền + 2 đường chéo chữ X độc lập) */
     #touchOverlay {
       display: none;
       position: fixed;
@@ -595,7 +634,20 @@
         <div class="panel-title">2. Test Cảm ứng Kiểu Samsung</div>
         <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
-      <p class="note">Hiển thị khung ô vuông quanh 4 viền (bỏ hàng trên cùng tránh dính thanh trạng thái iPhone) kèm 2 đường chéo chữ X. Vuốt qua ô nào sẽ sáng xanh lá #00ff00.</p>
+      <p class="note">Vẽ khung ô vuông quanh 4 viền (tự chừa lề thanh trạng thái) kèm 2 đường chéo chữ X thẳng hàng chuẩn Samsung. Vuốt qua ô nào sẽ sáng xanh lá #00ff00.</p>
+      
+      <div class="size-picker">
+        <div class="size-picker-label">
+          <span>Kích thước ô cảm ứng:</span>
+          <strong id="cellSizeLabel">Chuẩn Samsung (30px)</strong>
+        </div>
+        <div class="size-options">
+          <button type="button" class="size-opt" id="sizeOpt-24" onclick="setTouchCellSize(24, 'Nhỏ (24px)')">Nhỏ (24px)</button>
+          <button type="button" class="size-opt active" id="sizeOpt-30" onclick="setTouchCellSize(30, 'Chuẩn Samsung (30px)')">Chuẩn (30px)</button>
+          <button type="button" class="size-opt" id="sizeOpt-38" onclick="setTouchCellSize(38, 'Lớn (38px)')">Lớn (38px)</button>
+        </div>
+      </div>
+
       <div class="btn-row">
         <button type="button" class="btn btn-primary" onclick="startTouchTest()">Mở lưới cảm ứng Samsung</button>
       </div>
@@ -1043,7 +1095,7 @@
       }
     }
 
-    // --- 2. Test Cảm ứng Kiểu Samsung (Ô quanh viền + 2 đường chéo X, bỏ hàng 0 tránh dính thanh trạng thái) ---
+    // --- 2. Test Cảm ứng Kiểu Samsung (Kích thước ô tùy chỉnh, không phụ thuộc lưới cố định) ---
     const gridCanvas = document.getElementById('gridCanvas');
     const gridCtx = gridCanvas.getContext('2d');
     const lineCanvas = document.getElementById('lineCanvas');
@@ -1052,40 +1104,69 @@
     const floatingBar = document.getElementById('touchFloatingBar');
     const activeTouches = {};
 
-    const COLS = 14;
-    const ROWS = 29;
-    let activeMask = []; // Xác định ô nào thuộc khung viền + 2 đường chéo chữ X
-    let gridCells = [];  // Lưu trạng thái ô đã được chạm
-    let totalTargetCells = 0;
+    let customCellSize = 30; // Kích thước ô mặc định chuẩn Samsung (px)
+    let targetBoxes = [];    // Danh sách các ô độc lập { x, y, w, h, hit }
     let screenW = 0;
     let screenH = 0;
     let currentFingers = 0;
 
-    function isTargetSamsungCell(r, c) {
-      // Bỏ hàng đầu tiên (r === 0) để không dính thanh trạng thái / Dynamic Island iPhone
-      if (r === 0) return false;
+    function setTouchCellSize(sizePx, labelText) {
+      customCellSize = sizePx;
+      document.getElementById('cellSizeLabel').textContent = labelText;
+      document.querySelectorAll('.size-opt').forEach(btn => btn.classList.remove('active'));
+      const activeBtn = document.getElementById(`sizeOpt-${sizePx}`);
+      if (activeBtn) activeBtn.classList.add('active');
+    }
 
-      const minR = 1;
-      const maxR = ROWS - 1;
-      const minC = 0;
-      const maxC = COLS - 1;
+    function buildSamsungBoxes(w, h, size) {
+      const boxes = [];
+      // Chừa 1 hàng trên cùng (~size px) để không dính thanh trạng thái / Dynamic Island
+      const topOffset = size;
+      const usableH = h - topOffset;
 
-      // 1. Khung chữ nhật quanh 4 viền (từ hàng 1 đến hàng cuối)
-      if (r === minR || r === maxR || c === minC || c === maxC) {
-        return true;
+      const cols = Math.max(4, Math.floor(w / size));
+      const rows = Math.max(6, Math.floor(usableH / size));
+      const boxW = w / cols;
+      const boxH = usableH / rows;
+
+      // 1. Vẽ 4 cạnh viền quanh màn hình
+      for (let c = 0; c < cols; c++) {
+        // Cạnh trên (bắt đầu từ topOffset)
+        boxes.push({ x: c * boxW, y: topOffset, w: boxW, h: boxH, hit: false });
+        // Cạnh dưới
+        boxes.push({ x: c * boxW, y: topOffset + (rows - 1) * boxH, w: boxW, h: boxH, hit: false });
+      }
+      for (let r = 1; r < rows - 1; r++) {
+        // Cạnh trái
+        boxes.push({ x: 0, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
+        // Cạnh phải
+        boxes.push({ x: (cols - 1) * boxW, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
       }
 
-      // 2. Hai đường chéo chữ X nối 4 góc của khung (r từ 1..ROWS-1, c từ 0..COLS-1)
-      const normR = (r - minR) / (maxR - minR);
-      const normC = (c - minC) / (maxC - minC);
-      const expectedCol1 = Math.round(normR * (maxC - minC));
-      const expectedCol2 = Math.round((1 - normR) * (maxC - minC));
+      // 2. Vẽ 2 đường chéo chữ X thẳng hàng tự do từ 4 góc trong (không phụ thuộc ô lưới)
+      const xStart = boxW;
+      const xEnd = w - boxW * 2;
+      const yStart = topOffset + boxH;
+      const yEnd = topOffset + usableH - boxH * 2;
 
-      if (c === expectedCol1 || c === expectedCol2) {
-        return true;
+      const diagLen = Math.hypot(xEnd - xStart, yEnd - yStart);
+      const stepSize = Math.min(boxW, boxH) * 0.88;
+      const steps = Math.max(2, Math.floor(diagLen / stepSize));
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const py = yStart + t * (yEnd - yStart);
+
+        // Đường chéo 1: Trái-Trên -> Phải-Dưới
+        const px1 = xStart + t * (xEnd - xStart);
+        boxes.push({ x: px1, y: py, w: boxW, h: boxH, hit: false });
+
+        // Đường chéo 2: Phải-Trên -> Trái-Dưới
+        const px2 = xEnd - t * (xEnd - xStart);
+        boxes.push({ x: px2, y: py, w: boxW, h: boxH, hit: false });
       }
 
-      return false;
+      return boxes;
     }
 
     function getFullPhysicalHeight() {
@@ -1123,18 +1204,7 @@
     }
 
     function resetTouchGrid() {
-      activeMask = Array.from({ length: ROWS }, (_, r) =>
-        Array.from({ length: COLS }, (_, c) => isTargetSamsungCell(r, c))
-      );
-      gridCells = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
-
-      totalTargetCells = 0;
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          if (activeMask[r][c]) totalTargetCells++;
-        }
-      }
-
+      targetBoxes = buildSamsungBoxes(screenW, screenH, customCellSize);
       currentFingers = 0;
       for (let key in activeTouches) {
         delete activeTouches[key];
@@ -1149,47 +1219,37 @@
       gridCtx.fillStyle = '#ffffff';
       gridCtx.fillRect(0, 0, screenW, screenH);
 
-      const cellW = screenW / COLS;
-      const cellH = screenH / ROWS;
-
-      // Chỉ vẽ viền cho các ô nằm trên 4 cạnh viền và 2 đường chéo chữ X
-      gridCtx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
-      gridCtx.lineWidth = 1;
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          if (activeMask[r][c]) {
-            gridCtx.strokeRect(c * cellW + 0.5, r * cellH + 0.5, cellW - 1, cellH - 1);
-          }
-        }
+      for (let i = 0; i < targetBoxes.length; i++) {
+        const b = targetBoxes[i];
+        gridCtx.fillStyle = b.hit ? '#00ff00' : '#ffffff';
+        gridCtx.fillRect(b.x, b.y, b.w, b.h);
+        gridCtx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+        gridCtx.lineWidth = 1;
+        gridCtx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
       }
     }
 
     function markCellAt(x, y) {
-      const col = Math.floor((x / screenW) * COLS);
-      const row = Math.floor((y / screenH) * ROWS);
-      if (row >= 0 && row < ROWS && col >= 0 && col < COLS) {
-        if (activeMask[row][col] && !gridCells[row][col]) {
-          gridCells[row][col] = true;
-          const cellW = screenW / COLS;
-          const cellH = screenH / ROWS;
-          gridCtx.fillStyle = '#00ff00';
-          gridCtx.fillRect(col * cellW + 0.5, row * cellH + 0.5, cellW - 1, cellH - 1);
-          gridCtx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
-          gridCtx.lineWidth = 1;
-          gridCtx.strokeRect(col * cellW + 0.5, row * cellH + 0.5, cellW - 1, cellH - 1);
-          updateTouchHUD();
+      let changed = false;
+      for (let i = 0; i < targetBoxes.length; i++) {
+        const b = targetBoxes[i];
+        if (!b.hit && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+          b.hit = true;
+          changed = true;
         }
+      }
+      if (changed) {
+        redrawTouchBoard();
+        updateTouchHUD();
       }
     }
 
     function updateTouchHUD() {
       let filled = 0;
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          if (activeMask[r][c] && gridCells[r][c]) filled++;
-        }
+      for (let i = 0; i < targetBoxes.length; i++) {
+        if (targetBoxes[i].hit) filled++;
       }
-      const pct = totalTargetCells > 0 ? Math.round((filled / totalTargetCells) * 100) : 0;
+      const pct = targetBoxes.length > 0 ? Math.round((filled / targetBoxes.length) * 100) : 0;
       touchStats.textContent = `${pct}% | ${currentFingers} ngón`;
     }
 
