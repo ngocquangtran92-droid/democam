@@ -1523,6 +1523,7 @@
     // --- 3. Test Camera: Cam Trước một bên, Cam Sau dạng đổ xuống ---
     let activeCamSource = 'back'; // 'front' | 'back'
     let activeBackMode = 'back_main'; // 'back_main' | 'back_ultra' | 'back_tele'
+    let cachedVideoInputs = [];
 
     function syncCameraPickerUI() {
       const frontBtn = document.getElementById('camFrontBtn');
@@ -1539,47 +1540,89 @@
       }
     }
 
-    async function listVideoInputs() {
+    async function refreshVideoInputs(forceProbe = false) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
       try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        return devices.filter(d => d.kind === 'videoinput');
+        let devices = await navigator.mediaDevices.enumerateDevices();
+        let cams = devices.filter(d => d.kind === 'videoinput');
+        const hasLabels = cams.some(d => d.label && d.label.trim() !== '');
+
+        // Nếu chưa có label hoặc cần làm mới sau khi cấp quyền, mở tạm 1 luồng rồi đóng ngay để lộ đủ tên ống kính
+        if ((forceProbe || !hasLabels || cams.length < 2) && navigator.mediaDevices.getUserMedia) {
+          try {
+            const probeStream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: 'environment' },
+              audio: false
+            });
+            probeStream.getTracks().forEach(t => t.stop());
+            devices = await navigator.mediaDevices.enumerateDevices();
+            cams = devices.filter(d => d.kind === 'videoinput');
+          } catch (probeErr) {}
+        }
+
+        if (cams.length) cachedVideoInputs = cams;
+        return cams.length ? cams : cachedVideoInputs;
       } catch (e) {
-        return [];
+        return cachedVideoInputs;
       }
     }
 
-    function pickBackDeviceId(videoDevices, mode) {
-      if (!videoDevices.length) return null;
+    function scoreBackDevice(device, mode) {
+      const lbl = (device.label || '').toLowerCase();
+      let score = 0;
 
-      const backDevices = videoDevices.filter(d => {
-        const lbl = (d.label || '').toLowerCase();
-        return !lbl.includes('front') && !lbl.includes('user') && !lbl.includes('trước');
-      });
-      const pool = backDevices.length ? backDevices : videoDevices;
+      const isFront = /\b(front|user|trước|true ?depth|facetime)\b/.test(lbl);
+      if (isFront) return -999;
+
+      const isUltra = /(ultra|0\.5|0,5|ultrawide|wide angle|góc rộng)/.test(lbl);
+      const isTele = /(tele|2x|3x|5x|zoom| telephoto)/.test(lbl);
+      const isMain = /(back|rear|sau|dual|triple|wide|chính)/.test(lbl) && !isUltra && !isTele;
 
       if (mode === 'back_ultra') {
-        const ultra = pool.find(d => {
-          const lbl = (d.label || '').toLowerCase();
-          return lbl.includes('ultra') || lbl.includes('0.5') || lbl.includes('wide');
-        });
-        return ultra ? ultra.deviceId : (pool[1]?.deviceId || pool[0].deviceId);
+        if (isUltra) score += 100;
+        if (lbl.includes('0.5') || lbl.includes('0,5')) score += 30;
+        if (isMain) score -= 20;
+        if (isTele) score -= 30;
+      } else if (mode === 'back_tele') {
+        if (isTele) score += 100;
+        if (/(3x|5x|2x)/.test(lbl)) score += 30;
+        if (isMain) score -= 20;
+        if (isUltra) score -= 30;
+      } else {
+        if (isMain) score += 100;
+        if (lbl.includes('camera 0') || lbl.includes('back camera')) score += 20;
+        if (isUltra || isTele) score -= 25;
       }
 
-      if (mode === 'back_tele') {
-        const tele = pool.find(d => {
-          const lbl = (d.label || '').toLowerCase();
-          return lbl.includes('tele') || lbl.includes('2x') || lbl.includes('3x') || lbl.includes('5x') || lbl.includes('zoom');
-        });
-        if (tele) return tele.deviceId;
-        return pool.length > 2 ? pool[2].deviceId : (pool[1]?.deviceId || pool[0].deviceId);
-      }
+      return score;
+    }
 
-      const mainCam = pool.find(d => {
+    function pickBackDeviceId(videoDevices, mode) {
+      if (!videoDevices || !videoDevices.length) return null;
+
+      const backPool = videoDevices.filter(d => {
         const lbl = (d.label || '').toLowerCase();
-        return lbl.includes('back') && !lbl.includes('ultra') && !lbl.includes('tele');
+        return !/\b(front|user|trước|true ?depth|facetime)\b/.test(lbl);
       });
-      return mainCam ? mainCam.deviceId : pool[0].deviceId;
+      const pool = backPool.length ? backPool : videoDevices;
+
+      // Sắp xếp theo điểm khớp loại camera
+      const ranked = pool
+        .map((d, idx) => ({ d, idx, score: scoreBackDevice(d, mode) }))
+        .sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+
+      if (ranked[0] && ranked[0].score > 0) {
+        return ranked[0].d.deviceId;
+      }
+
+      // Khi label trống (ví dụ trên một số bản iOS/trình duyệt): dự đoán theo thứ tự danh sách
+      if (mode === 'back_ultra') {
+        return pool.length >= 2 ? pool[1].deviceId : pool[0].deviceId;
+      }
+      if (mode === 'back_tele') {
+        return pool.length >= 3 ? pool[2].deviceId : (pool.length >= 2 ? pool[1].deviceId : pool[0].deviceId);
+      }
+      return pool[0].deviceId;
     }
 
     async function openSelectedCamera() {
@@ -1595,53 +1638,89 @@
         return;
       }
 
-      let labelName = 'Camera Sau Chính';
-      let constraints = { video: { facingMode: { ideal: 'environment' } }, audio: false };
-
-      if (activeCamSource === 'front') {
-        labelName = 'Camera Trước';
-        constraints = { video: { facingMode: { ideal: 'user' } }, audio: false };
-      } else {
-        const modeLabels = {
-          back_main: 'Cam Sau Chính',
-          back_ultra: 'Cam Sau Góc Rộng (Ultra Wide)',
-          back_tele: 'Cam Sau Tele / Phụ'
-        };
-        labelName = modeLabels[activeBackMode] || 'Cam Sau';
-
-        const videoDevices = await listVideoInputs();
-        const deviceId = pickBackDeviceId(videoDevices, activeBackMode);
-        if (deviceId) {
-          constraints = {
-            video: { deviceId: { ideal: deviceId }, facingMode: { ideal: 'environment' } },
-            audio: false
-          };
-        }
-      }
+      const modeLabels = {
+        back_main: 'Cam Sau Chính',
+        back_ultra: 'Cam Sau Góc Rộng (Ultra Wide)',
+        back_tele: 'Cam Sau Tele / Phụ'
+      };
+      const labelName = activeCamSource === 'front'
+        ? 'Camera Trước'
+        : (modeLabels[activeBackMode] || 'Cam Sau');
 
       if (statusEl) statusEl.textContent = `Đang mở ${labelName}...`;
 
+      let stream = null;
+      let usedFallback = false;
+
       try {
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
-        if (document.getElementById('panel-camera')?.classList.contains('active')) {
-          currentStream = stream;
-          videoEl.srcObject = currentStream;
-          await videoEl.play().catch(() => {});
-          const trackLabel = currentStream.getVideoTracks()[0]?.label || labelName;
-          if (statusEl) statusEl.textContent = `Đang hiển thị: ${trackLabel}`;
+        if (activeCamSource === 'front') {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'user' } },
+            audio: false
+          });
         } else {
-          stream.getTracks().forEach(t => t.stop());
+          const videoDevices = await refreshVideoInputs(false);
+          const targetId = pickBackDeviceId(videoDevices, activeBackMode);
+
+          if (targetId) {
+            try {
+              stream = await navigator.mediaDevices.getUserMedia({
+                video: { deviceId: { exact: targetId } },
+                audio: false
+              });
+            } catch (exactErr) {
+              // Làm mới danh sách thiết bị nếu ID cũ thay đổi
+              const refreshed = await refreshVideoInputs(true);
+              const retryId = pickBackDeviceId(refreshed, activeBackMode);
+              if (retryId) {
+                stream = await navigator.mediaDevices.getUserMedia({
+                  video: { deviceId: { exact: retryId } },
+                  audio: false
+                });
+              } else {
+                throw exactErr;
+              }
+            }
+          } else {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: 'environment' } },
+              audio: false
+            });
+          }
         }
       } catch (err) {
+        usedFallback = true;
         try {
-          const fallbackMode = activeCamSource === 'front' ? 'user' : 'environment';
-          currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: fallbackMode }, audio: false });
-          videoEl.srcObject = currentStream;
-          await videoEl.play().catch(() => {});
-          if (statusEl) statusEl.textContent = `Đang mở ${labelName} (chế độ tương thích).`;
+          const fallbackFacing = activeCamSource === 'front' ? 'user' : 'environment';
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: fallbackFacing },
+            audio: false
+          });
         } catch (e2) {
-          if (statusEl) statusEl.textContent = `Không mở được ${labelName}. Kiểm tra quyền Camera hoặc HTTPS.`;
+          if (statusEl) {
+            statusEl.textContent = `Không mở được ${labelName}. Kiểm tra quyền Camera hoặc mở qua HTTPS.`;
+          }
+          return;
         }
+      }
+
+      if (!document.getElementById('panel-camera')?.classList.contains('active')) {
+        stream.getTracks().forEach(t => t.stop());
+        return;
+      }
+
+      currentStream = stream;
+      videoEl.srcObject = currentStream;
+      await videoEl.play().catch(() => {});
+
+      // Sau khi mở stream thật, cập nhật lại danh sách thiết bị để lần chọn sau có đủ label chính xác
+      refreshVideoInputs(false);
+
+      const trackLabel = currentStream.getVideoTracks()[0]?.label || labelName;
+      if (statusEl) {
+        statusEl.textContent = usedFallback
+          ? `Đang hiển thị: ${trackLabel} (máy không tách riêng ống kính này qua Web)`
+          : `Đang hiển thị: ${trackLabel}`;
       }
     }
 
