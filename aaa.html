@@ -490,46 +490,60 @@
     }
 
     /* 3. Camera 2 bên: Cam Trước + Dropdown Cam Sau */
-.cam-split-bar {
-  display: grid;
-  grid-template-columns: 1fr 1.35fr;
-  gap: 8px;
-  margin-bottom: 12px;
-  align-items: stretch;
-}
-.cam-front-btn {
-  background: var(--surface-sub);
-  border: 1px solid var(--border);
-  color: var(--text);
-  padding: 10px 8px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  text-align: center;
-}
-.cam-front-btn.active {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-.cam-back-select {
-  width: 100%;
-  background: var(--surface-sub);
-  border: 1px solid var(--border);
-  color: var(--text);
-  padding: 10px 10px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 700;
-  outline: none;
-  cursor: pointer;
-}
-.cam-back-select.active {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
-}
+    .cam-split-bar {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 8px;
+      margin-bottom: 12px;
+      align-items: stretch;
+    }
+    .cam-front-btn {
+      background: var(--surface-sub);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .cam-front-btn.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .cam-back-select {
+      width: 100%;
+      background: var(--surface-sub);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      outline: none;
+      cursor: pointer;
+    }
+    .cam-back-select.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .video-box {
+      width: 100%;
+      aspect-ratio: 3/4;
+      background: #0f172a;
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
 
     /* 4. Mic Visualizer & Record */
     .meter-wrap {
@@ -767,7 +781,7 @@
         <div class="panel-title">2. Test Cảm ứng Kiểu Samsung</div>
         <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
-      <p class="note">Khung ô vuông bao quanh 4 viền (chừa lề thanh trạng thái) và 2 đường chéo chữ X bằng các thanh chữ nhật xếp chồng liên tiếp chuẩn Samsung *#0*#.</p>
+      <p class="note">Khung ô vuông bao quanh 4 viền và 2 đường chéo chữ X bằng các thanh chữ nhật xếp chồng liên tiếp chuẩn Samsung *#0*#.</p>
       
       <div class="size-picker">
         <div class="size-picker-label">
@@ -792,16 +806,33 @@
     </div>
 
     <!-- 3. Panel Camera chia theo từng mục -->
-    <div class="cam-split-bar">
-  <button type="button" class="cam-front-btn" id="camFrontBtn" onclick="selectFrontCamera()">
-    📷 Cam Trước
-  </button>
-  <select class="cam-back-select active" id="camBackSelect" aria-label="Chọn loại camera sau" onchange="selectBackCamera(this.value)">
-    <option value="back_main" selected>📷 Cam Sau Chính</option>
-    <option value="back_ultra">🔍 Cam Sau Góc Rộng (Ultra Wide)</option>
-    <option value="back_tele">🔭 Cam Sau Tele / Phụ</option>
-  </select>
-</div>
+    <div class="panel" id="panel-camera">
+      <div class="panel-header">
+        <div class="panel-title">3. Test Các Mục Camera</div>
+        <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
+      </div>
+
+      <div class="cam-split-bar">
+        <button type="button" class="cam-front-btn" id="camFrontBtn" onclick="selectFrontCamera()">
+          📷 Cam Trước
+        </button>
+        <select class="cam-back-select active" id="camBackSelect" aria-label="Chọn loại camera sau" onchange="selectBackCamera(this.value)">
+          <option value="back_main" selected>📷 Cam Sau Chính</option>
+          <option value="back_ultra">🔍 Cam Sau Góc Rộng (Ultra Wide)</option>
+          <option value="back_tele">🔭 Cam Sau Tele / Phụ</option>
+        </select>
+      </div>
+
+      <div class="video-box">
+        <video id="camPreview" autoplay playsinline muted></video>
+      </div>
+      <p class="note" id="cameraStatus">Nhấn Cam Trước hoặc chọn loại Cam Sau để mở camera.</p>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-danger" onclick="setStatus('camera', false)">LỖI ✕</button>
+        <button type="button" class="btn btn-success" onclick="setStatus('camera', true)">ĐẠT ✓</button>
+      </div>
+    </div>
 
     <!-- 4. Panel Micro -->
     <div class="panel" id="panel-mic">
@@ -1043,7 +1074,6 @@
     let micRecordTimer = null;
     let micPlaybackAudio = null;
     let micPlaybackUrl = null;
-    let activeCameraCategory = 'back';
 
     function stopMicPlayback() {
       if (micPlaybackAudio) {
@@ -1116,7 +1146,8 @@
       document.getElementById('homeSection').style.display = 'none';
       document.getElementById('pwaBanner').style.display = 'none';
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-      document.getElementById(`panel-${name}`).classList.add('active');
+      const targetPanel = document.getElementById(`panel-${name}`);
+      if (targetPanel) targetPanel.classList.add('active');
 
       if (name === 'camera') openSelectedCamera();
       if (name === 'mic') startMic();
@@ -1175,7 +1206,7 @@
       let failCount = 0;
       const lines = [];
 
-      lines.push('📋 PHIẾU KIỂM TRA CHỨC Năng IPHONE');
+      lines.push('📋 PHIẾU KIỂM TRA CHỨC NĂNG IPHONE');
       if (deviceName) {
         lines.push(`📱 Thiết bị: ${deviceName}`);
       }
@@ -1297,55 +1328,55 @@
     }
 
     function buildSamsungBoxes(w, h, size) {
-  const boxes = [];
-  const topOffset = 0;
-  const usableH = Math.max(size * 4, h - topOffset);
+      const boxes = [];
+      const topOffset = 0;
+      const usableH = Math.max(size * 4, h - topOffset);
 
-  const cols = Math.max(5, Math.round(w / size));
-  const rows = Math.max(8, Math.round(usableH / size));
-  const boxW = w / cols;
-  const boxH = usableH / rows;
+      const cols = Math.max(5, Math.round(w / size));
+      const rows = Math.max(8, Math.round(usableH / size));
+      const boxW = w / cols;
+      const boxH = usableH / rows;
 
-  // 1. Khung chữ nhật 4 cạnh viền (phủ kín sát mép trên và đáy)
-  for (let c = 0; c < cols; c++) {
-    boxes.push({ x: c * boxW, y: topOffset, w: boxW, h: boxH, hit: false });
-    boxes.push({ x: c * boxW, y: topOffset + (rows - 1) * boxH, w: boxW, h: boxH, hit: false });
-  }
-  for (let r = 1; r < rows - 1; r++) {
-    boxes.push({ x: 0, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
-    boxes.push({ x: (cols - 1) * boxW, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
-  }
+      // 1. Khung chữ nhật 4 cạnh viền
+      for (let c = 0; c < cols; c++) {
+        boxes.push({ x: c * boxW, y: topOffset, w: boxW, h: boxH, hit: false });
+        boxes.push({ x: c * boxW, y: topOffset + (rows - 1) * boxH, w: boxW, h: boxH, hit: false });
+      }
+      for (let r = 1; r < rows - 1; r++) {
+        boxes.push({ x: 0, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
+        boxes.push({ x: (cols - 1) * boxW, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
+      }
 
-  // 2. Hai đường chéo chữ X: các thanh ngang dẹt xếp chồng liên tiếp không đè
-  const innerLeft = boxW;
-  const innerRight = w - boxW;
-  const innerTop = topOffset + boxH;
-  const innerBottom = topOffset + usableH - boxH;
-  const innerW = innerRight - innerLeft;
-  const innerH = innerBottom - innerTop;
+      // 2. Hai đường chéo chữ X: các thanh ngang dẹt xếp chồng liên tiếp không đè
+      const innerLeft = boxW;
+      const innerRight = w - boxW;
+      const innerTop = topOffset + boxH;
+      const innerBottom = topOffset + usableH - boxH;
+      const innerW = innerRight - innerLeft;
+      const innerH = innerBottom - innerTop;
 
-  const diagBoxW = boxW;
-  const diagCount = Math.max(4, Math.round(innerH / (boxH * 0.45)));
-  const diagBoxH = innerH / diagCount;
-  const travelX = Math.max(0, innerW - diagBoxW);
+      const diagBoxW = boxW;
+      const diagCount = Math.max(4, Math.round(innerH / (boxH * 0.45)));
+      const diagBoxH = innerH / diagCount;
+      const travelX = Math.max(0, innerW - diagBoxW);
 
-  for (let i = 0; i < diagCount; i++) {
-    const t = diagCount > 1 ? (i / (diagCount - 1)) : 0.5;
-    const y = innerTop + i * diagBoxH;
+      for (let i = 0; i < diagCount; i++) {
+        const t = diagCount > 1 ? (i / (diagCount - 1)) : 0.5;
+        const y = innerTop + i * diagBoxH;
 
-    const x1 = innerLeft + t * travelX;
-    boxes.push({ x: x1, y: y, w: diagBoxW, h: diagBoxH, hit: false });
+        const x1 = innerLeft + t * travelX;
+        boxes.push({ x: x1, y: y, w: diagBoxW, h: diagBoxH, hit: false });
 
-    const x2 = innerLeft + (1 - t) * travelX;
-    if (Math.abs(x2 - x1) < diagBoxW * 0.85) {
-      boxes[boxes.length - 1].x = (x1 + x2) / 2;
-    } else {
-      boxes.push({ x: x2, y: y, w: diagBoxW, h: diagBoxH, hit: false });
+        const x2 = innerLeft + (1 - t) * travelX;
+        if (Math.abs(x2 - x1) < diagBoxW * 0.85) {
+          boxes[boxes.length - 1].x = (x1 + x2) / 2;
+        } else {
+          boxes.push({ x: x2, y: y, w: diagBoxW, h: diagBoxH, hit: false });
+        }
+      }
+
+      return boxes;
     }
-  }
-
-  return boxes;
-}
 
     function getVisibleOverlayRect(overlay) {
       const rect = overlay.getBoundingClientRect();
@@ -1489,129 +1520,141 @@
     lineCanvas.addEventListener('touchend', handleTouchEnd, { passive: false });
     lineCanvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
 
-   // --- 3. Test Camera: Cam Trước một bên, Cam Sau dạng đổ xuống ---
-let activeCamSource = 'back'; // 'front' | 'back'
-let activeBackMode = 'back_main'; // 'back_main' | 'back_ultra' | 'back_tele'
+    // --- 3. Test Camera: Cam Trước một bên, Cam Sau dạng đổ xuống ---
+    let activeCamSource = 'back'; // 'front' | 'back'
+    let activeBackMode = 'back_main'; // 'back_main' | 'back_ultra' | 'back_tele'
 
-function syncCameraPickerUI() {
-  const frontBtn = document.getElementById('camFrontBtn');
-  const backSelect = document.getElementById('camBackSelect');
-  if (!frontBtn || !backSelect) return;
+    function syncCameraPickerUI() {
+      const frontBtn = document.getElementById('camFrontBtn');
+      const backSelect = document.getElementById('camBackSelect');
+      if (!frontBtn || !backSelect) return;
 
-  if (activeCamSource === 'front') {
-    frontBtn.classList.add('active');
-    backSelect.classList.remove('active');
-  } else {
-    frontBtn.classList.remove('active');
-    backSelect.classList.add('active');
-    backSelect.value = activeBackMode;
-  }
-}
-
-async function listVideoInputs() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
-  try {
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    return devices.filter(d => d.kind === 'videoinput');
-  } catch (e) {
-    return [];
-  }
-}
-
-function pickBackDeviceId(videoDevices, mode) {
-  if (!videoDevices.length) return null;
-
-  const backDevices = videoDevices.filter(d => {
-    const lbl = (d.label || '').toLowerCase();
-    return !lbl.includes('front') && !lbl.includes('user') && !lbl.includes('trước');
-  });
-  const pool = backDevices.length ? backDevices : videoDevices;
-
-  if (mode === 'back_ultra') {
-    const ultra = pool.find(d => {
-      const lbl = (d.label || '').toLowerCase();
-      return lbl.includes('ultra') || lbl.includes('0.5') || lbl.includes('wide');
-    });
-    return ultra ? ultra.deviceId : (pool[1]?.deviceId || pool[0].deviceId);
-  }
-
-  if (mode === 'back_tele') {
-    const tele = pool.find(d => {
-      const lbl = (d.label || '').toLowerCase();
-      return lbl.includes('tele') || lbl.includes('2x') || lbl.includes('3x') || lbl.includes('5x') || lbl.includes('zoom');
-    });
-    if (tele) return tele.deviceId;
-    return pool.length > 2 ? pool[2].deviceId : (pool[1]?.deviceId || pool[0].deviceId);
-  }
-
-  const mainCam = pool.find(d => {
-    const lbl = (d.label || '').toLowerCase();
-    return lbl.includes('back') && !lbl.includes('ultra') && !lbl.includes('tele');
-  });
-  return mainCam ? mainCam.deviceId : pool[0].deviceId;
-}
-
-async function openSelectedCamera() {
-  stopHardwareStreams();
-  syncCameraPickerUI();
-
-  const statusEl = document.getElementById('cameraStatus');
-  const videoEl = document.getElementById('camPreview');
-  let labelName = 'Camera Sau Chính';
-  let constraints = { video: { facingMode: 'environment' }, audio: false };
-
-  if (activeCamSource === 'front') {
-    labelName = 'Camera Trước';
-    constraints = { video: { facingMode: 'user' }, audio: false };
-  } else {
-    const modeLabels = {
-      back_main: 'Cam Sau Chính',
-      back_ultra: 'Cam Sau Góc Rộng (Ultra Wide)',
-      back_tele: 'Cam Sau Tele / Phụ'
-    };
-    labelName = modeLabels[activeBackMode] || 'Cam Sau';
-
-    const videoDevices = await listVideoInputs();
-    const deviceId = pickBackDeviceId(videoDevices, activeBackMode);
-    if (deviceId) {
-      constraints = { video: { deviceId: { exact: deviceId } }, audio: false };
-    } else {
-      constraints = { video: { facingMode: 'environment' }, audio: false };
+      if (activeCamSource === 'front') {
+        frontBtn.classList.add('active');
+        backSelect.classList.remove('active');
+      } else {
+        frontBtn.classList.remove('active');
+        backSelect.classList.add('active');
+        backSelect.value = activeBackMode;
+      }
     }
-  }
 
-  if (statusEl) statusEl.textContent = `Đang mở ${labelName}...`;
-
-  try {
-    currentStream = await navigator.mediaDevices.getUserMedia(constraints);
-    videoEl.srcObject = currentStream;
-    const trackLabel = currentStream.getVideoTracks()[0]?.label || labelName;
-    if (statusEl) {
-      statusEl.textContent = `Đang hiển thị: ${trackLabel}`;
-    }
-  } catch (err) {
-    if (constraints.video && constraints.video.deviceId) {
+    async function listVideoInputs() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
       try {
-        currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-        videoEl.srcObject = currentStream;
-        if (statusEl) statusEl.textContent = `Đang mở camera sau mặc định (${labelName}).`;
-        return;
-      } catch (e2) {}
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        return devices.filter(d => d.kind === 'videoinput');
+      } catch (e) {
+        return [];
+      }
     }
-    if (statusEl) statusEl.textContent = `Không mở được ${labelName}. Vui lòng kiểm tra quyền Camera.`;
-  }
-}
 
-function selectFrontCamera() {
-  activeCamSource = 'front';
-  openSelectedCamera();
-}
+    function pickBackDeviceId(videoDevices, mode) {
+      if (!videoDevices.length) return null;
 
-function selectBackCamera(mode) {
-  activeCamSource = 'back';
-  activeBackMode = mode;
-  openSelectedCamera();
-}
+      const backDevices = videoDevices.filter(d => {
+        const lbl = (d.label || '').toLowerCase();
+        return !lbl.includes('front') && !lbl.includes('user') && !lbl.includes('trước');
+      });
+      const pool = backDevices.length ? backDevices : videoDevices;
+
+      if (mode === 'back_ultra') {
+        const ultra = pool.find(d => {
+          const lbl = (d.label || '').toLowerCase();
+          return lbl.includes('ultra') || lbl.includes('0.5') || lbl.includes('wide');
+        });
+        return ultra ? ultra.deviceId : (pool[1]?.deviceId || pool[0].deviceId);
+      }
+
+      if (mode === 'back_tele') {
+        const tele = pool.find(d => {
+          const lbl = (d.label || '').toLowerCase();
+          return lbl.includes('tele') || lbl.includes('2x') || lbl.includes('3x') || lbl.includes('5x') || lbl.includes('zoom');
+        });
+        if (tele) return tele.deviceId;
+        return pool.length > 2 ? pool[2].deviceId : (pool[1]?.deviceId || pool[0].deviceId);
+      }
+
+      const mainCam = pool.find(d => {
+        const lbl = (d.label || '').toLowerCase();
+        return lbl.includes('back') && !lbl.includes('ultra') && !lbl.includes('tele');
+      });
+      return mainCam ? mainCam.deviceId : pool[0].deviceId;
+    }
+
+    async function openSelectedCamera() {
+      stopHardwareStreams();
+      syncCameraPickerUI();
+
+      const statusEl = document.getElementById('cameraStatus');
+      const videoEl = document.getElementById('camPreview');
+      if (!videoEl) return;
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (statusEl) statusEl.textContent = 'Trình duyệt không hỗ trợ truy cập Camera (cần mở qua HTTPS).';
+        return;
+      }
+
+      let labelName = 'Camera Sau Chính';
+      let constraints = { video: { facingMode: { ideal: 'environment' } }, audio: false };
+
+      if (activeCamSource === 'front') {
+        labelName = 'Camera Trước';
+        constraints = { video: { facingMode: { ideal: 'user' } }, audio: false };
+      } else {
+        const modeLabels = {
+          back_main: 'Cam Sau Chính',
+          back_ultra: 'Cam Sau Góc Rộng (Ultra Wide)',
+          back_tele: 'Cam Sau Tele / Phụ'
+        };
+        labelName = modeLabels[activeBackMode] || 'Cam Sau';
+
+        const videoDevices = await listVideoInputs();
+        const deviceId = pickBackDeviceId(videoDevices, activeBackMode);
+        if (deviceId) {
+          constraints = {
+            video: { deviceId: { ideal: deviceId }, facingMode: { ideal: 'environment' } },
+            audio: false
+          };
+        }
+      }
+
+      if (statusEl) statusEl.textContent = `Đang mở ${labelName}...`;
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (document.getElementById('panel-camera')?.classList.contains('active')) {
+          currentStream = stream;
+          videoEl.srcObject = currentStream;
+          await videoEl.play().catch(() => {});
+          const trackLabel = currentStream.getVideoTracks()[0]?.label || labelName;
+          if (statusEl) statusEl.textContent = `Đang hiển thị: ${trackLabel}`;
+        } else {
+          stream.getTracks().forEach(t => t.stop());
+        }
+      } catch (err) {
+        try {
+          const fallbackMode = activeCamSource === 'front' ? 'user' : 'environment';
+          currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: fallbackMode }, audio: false });
+          videoEl.srcObject = currentStream;
+          await videoEl.play().catch(() => {});
+          if (statusEl) statusEl.textContent = `Đang mở ${labelName} (chế độ tương thích).`;
+        } catch (e2) {
+          if (statusEl) statusEl.textContent = `Không mở được ${labelName}. Kiểm tra quyền Camera hoặc HTTPS.`;
+        }
+      }
+    }
+
+    function selectFrontCamera() {
+      activeCamSource = 'front';
+      openSelectedCamera();
+    }
+
+    function selectBackCamera(mode) {
+      activeCamSource = 'back';
+      activeBackMode = mode;
+      openSelectedCamera();
+    }
 
     // --- 4. Test Micro (Đo cường độ + Ghi âm 10 giây & Phát lại WAV chuẩn iOS) ---
     async function startMic() {
