@@ -430,10 +430,14 @@
     #touchOverlay {
       display: none;
       position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100vw;
+      height: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
       z-index: 9999;
       background: #ffffff;
       touch-action: none;
@@ -1345,6 +1349,7 @@
     let screenW = 0;
     let screenH = 0;
     let currentFingers = 0;
+    let prevStatusBarVal = null;
 
     function onSlideCellSize(val) {
       const sizePx = parseInt(val, 10) || 30;
@@ -1423,6 +1428,13 @@
     function startTouchTest() {
       document.getElementById('mainContainer').style.display = 'none';
       document.body.classList.add('lock-scroll');
+
+      const metaStatus = document.getElementById('metaStatusBar');
+      if (metaStatus) {
+        prevStatusBarVal = metaStatus.getAttribute('content');
+        metaStatus.setAttribute('content', 'black-translucent');
+      }
+
       const overlay = document.getElementById('touchOverlay');
       overlay.style.display = 'block';
 
@@ -1539,6 +1551,13 @@
     function stopTouchTest() {
       document.getElementById('touchOverlay').style.display = 'none';
       document.body.classList.remove('lock-scroll');
+
+      const metaStatus = document.getElementById('metaStatusBar');
+      if (metaStatus && prevStatusBarVal !== null) {
+        metaStatus.setAttribute('content', prevStatusBarVal);
+        prevStatusBarVal = null;
+      }
+
       document.getElementById('mainContainer').style.display = 'block';
     }
 
@@ -1596,14 +1615,10 @@
     lineCanvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
 
     // --- 3. Test Camera: liệt kê đúng các camera máy báo, bấm nút nào mở camera đó ---
-    // Cách làm giống app.js chạy tốt: mở 1 camera trước, rồi ĐỌC danh sách camera KHI camera đang chạy
-    // (lúc đó Safari mới đưa đủ các ống kính + tên), sau đó mở từng camera theo deviceId.
-    // Mọi camera máy báo đều có nút riêng, không phụ thuộc việc đoán tên.
     let camSelectedId = null;   // null = camera sau mặc định
     let camReqId = 0;           // mỗi lần mở/đóng camera tăng 1 => lệnh cũ đang chờ tự hủy
     let camList = [];           // danh sách camera đọc được lần gần nhất
 
-    // Nhận diện nhãn camera; bỏ các đầu vào ghép/Desk View khỏi danh sách chọn.
     const CAM_RE = {
       desk: /desk|mặt bàn/i,
       front: /front|user|selfie|truedepth|facetime|trước/i,
@@ -1709,7 +1724,7 @@
     }
 
     async function openSelectedCamera() {
-      const myId = ++camReqId;               // lệnh mới nhất; lệnh cũ sẽ tự bỏ
+      const myId = ++camReqId;
       const wantId = camSelectedId;
       const videoEl = document.getElementById('camPreview');
       const say = (msg, warn) => { if (myId === camReqId) showCamStatus(msg, warn); };
@@ -1726,7 +1741,6 @@
       const wantName = wantDev ? (wantDev.label || 'camera đã chọn') : 'camera sau mặc định';
       say(`Đang mở ${wantName}...`);
 
-      // iOS cần một chút thời gian để nhả camera cũ
       if (hadStream) await camSleep(300);
       if (stale()) return;
 
@@ -1749,7 +1763,6 @@
         }
       }
 
-      // Đã bấm nút khác / đóng panel trong lúc chờ: bỏ luồng này
       if (stale()) {
         if (stream) stream.getTracks().forEach(t => t.stop());
         return;
@@ -1773,7 +1786,6 @@
       try { await videoEl.play(); } catch (e) {}
       if (stale()) return;
 
-      // Đọc danh sách camera KHI camera đang chạy (lúc này mới đủ ống kính)
       const list = await readCameraList();
       if (stale()) return;
       if (list.length) camList = list;
