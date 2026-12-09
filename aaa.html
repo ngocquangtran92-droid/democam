@@ -1328,55 +1328,55 @@
     }
 
     function buildSamsungBoxes(w, h, size) {
-      const boxes = [];
-      const topOffset = size;
-      const usableH = Math.max(size * 4, h - topOffset);
+  const boxes = [];
+  const topOffset = 0;
+  const usableH = Math.max(size * 4, h - topOffset);
 
-      const cols = Math.max(5, Math.round(w / size));
-      const rows = Math.max(8, Math.round(usableH / size));
-      const boxW = w / cols;
-      const boxH = usableH / rows;
+  const cols = Math.max(5, Math.round(w / size));
+  const rows = Math.max(8, Math.round(usableH / size));
+  const boxW = w / cols;
+  const boxH = usableH / rows;
 
-      // 1. Khung chữ nhật 4 cạnh viền (phủ kín tới tận đáy usableH)
-      for (let c = 0; c < cols; c++) {
-        boxes.push({ x: c * boxW, y: topOffset, w: boxW, h: boxH, hit: false });
-        boxes.push({ x: c * boxW, y: topOffset + (rows - 1) * boxH, w: boxW, h: boxH, hit: false });
-      }
-      for (let r = 1; r < rows - 1; r++) {
-        boxes.push({ x: 0, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
-        boxes.push({ x: (cols - 1) * boxW, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
-      }
+  // 1. Khung chữ nhật 4 cạnh viền (phủ kín sát mép trên và đáy)
+  for (let c = 0; c < cols; c++) {
+    boxes.push({ x: c * boxW, y: topOffset, w: boxW, h: boxH, hit: false });
+    boxes.push({ x: c * boxW, y: topOffset + (rows - 1) * boxH, w: boxW, h: boxH, hit: false });
+  }
+  for (let r = 1; r < rows - 1; r++) {
+    boxes.push({ x: 0, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
+    boxes.push({ x: (cols - 1) * boxW, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
+  }
 
-      // 2. Hai đường chéo chữ X: các thanh ngang dẹt xếp chồng liên tiếp không đè
-      const innerLeft = boxW;
-      const innerRight = w - boxW;
-      const innerTop = topOffset + boxH;
-      const innerBottom = topOffset + usableH - boxH;
-      const innerW = innerRight - innerLeft;
-      const innerH = innerBottom - innerTop;
+  // 2. Hai đường chéo chữ X: các thanh ngang dẹt xếp chồng liên tiếp không đè
+  const innerLeft = boxW;
+  const innerRight = w - boxW;
+  const innerTop = topOffset + boxH;
+  const innerBottom = topOffset + usableH - boxH;
+  const innerW = innerRight - innerLeft;
+  const innerH = innerBottom - innerTop;
 
-      const diagBoxW = boxW;
-      const diagCount = Math.max(4, Math.round(innerH / (boxH * 0.45)));
-      const diagBoxH = innerH / diagCount;
-      const travelX = Math.max(0, innerW - diagBoxW);
+  const diagBoxW = boxW;
+  const diagCount = Math.max(4, Math.round(innerH / (boxH * 0.45)));
+  const diagBoxH = innerH / diagCount;
+  const travelX = Math.max(0, innerW - diagBoxW);
 
-      for (let i = 0; i < diagCount; i++) {
-        const t = diagCount > 1 ? (i / (diagCount - 1)) : 0.5;
-        const y = innerTop + i * diagBoxH;
+  for (let i = 0; i < diagCount; i++) {
+    const t = diagCount > 1 ? (i / (diagCount - 1)) : 0.5;
+    const y = innerTop + i * diagBoxH;
 
-        const x1 = innerLeft + t * travelX;
-        boxes.push({ x: x1, y: y, w: diagBoxW, h: diagBoxH, hit: false });
+    const x1 = innerLeft + t * travelX;
+    boxes.push({ x: x1, y: y, w: diagBoxW, h: diagBoxH, hit: false });
 
-        const x2 = innerLeft + (1 - t) * travelX;
-        if (Math.abs(x2 - x1) < diagBoxW * 0.85) {
-          boxes[boxes.length - 1].x = (x1 + x2) / 2;
-        } else {
-          boxes.push({ x: x2, y: y, w: diagBoxW, h: diagBoxH, hit: false });
-        }
-      }
-
-      return boxes;
+    const x2 = innerLeft + (1 - t) * travelX;
+    if (Math.abs(x2 - x1) < diagBoxW * 0.85) {
+      boxes[boxes.length - 1].x = (x1 + x2) / 2;
+    } else {
+      boxes.push({ x: x2, y: y, w: diagBoxW, h: diagBoxH, hit: false });
     }
+  }
+
+  return boxes;
+}
 
     function getVisibleOverlayRect(overlay) {
       const rect = overlay.getBoundingClientRect();
