@@ -285,7 +285,7 @@
       pointer-events: none;
     }
 
-    /* 2. Touch Canvas Tràn 100% (Nền Trắng - Lưới 14x29 - Ô Xanh Lá Chuẩn Samsung + Nét Đen) */
+    /* 2. Touch Canvas 2 Lớp Tràn 100% (Lớp dưới tô xanh #00ff00, lớp trên vẽ nét đen) */
     #touchOverlay {
       display: none;
       position: fixed;
@@ -297,7 +297,7 @@
       background: #ffffff;
       touch-action: none;
     }
-    #touchCanvas {
+    .touch-layer {
       position: absolute;
       top: 0;
       left: 0;
@@ -305,6 +305,13 @@
       height: 100%;
       display: block;
       touch-action: none;
+    }
+    #gridCanvas {
+      z-index: 1;
+    }
+    #lineCanvas {
+      z-index: 2;
+      background: transparent;
     }
     .touch-floating-bar {
       position: fixed;
@@ -506,7 +513,7 @@
           </div>
           <div>
             <div class="card-title">Cảm ứng tràn viền</div>
-            <div class="card-desc">Lưới 14×29 nền trắng & ô xanh lá</div>
+            <div class="card-desc">Lưới 14×29 ô xanh lá & nét đen</div>
           </div>
         </button>
 
@@ -583,7 +590,7 @@
         <div class="panel-title">2. Test Cảm ứng Tràn Viền</div>
         <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
-      <p class="note">Mở lưới 14×29 ô vuông nền trắng phủ kín sát 4 mép viền. Ô nào quét qua sẽ sáng xanh lá chuẩn Samsung kèm đường vẽ nét đen để kiểm tra điểm liệt và đa điểm 10 ngón.</p>
+      <p class="note">Mở lưới 14×29 ô vuông nền trắng phủ kín sát 4 mép viền. Ô nào quét qua sẽ sáng xanh lá chuẩn Samsung, nét vẽ đen luôn nằm nổi phía trên.</p>
       <div class="btn-row">
         <button type="button" class="btn btn-primary" onclick="startTouchTest()">Mở lưới cảm ứng tràn viền</button>
       </div>
@@ -735,9 +742,10 @@
     <div id="colorHint">Đỏ (1/6) - Chạm để đổi màu</div>
   </div>
 
-  <!-- Overlay Fullscreen Cảm ứng Tràn Viền -->
+  <!-- Overlay Fullscreen Cảm ứng Tràn Viền (2 Lớp Canvas Độc Lập) -->
   <div id="touchOverlay">
-    <canvas id="touchCanvas"></canvas>
+    <canvas id="gridCanvas" class="touch-layer"></canvas>
+    <canvas id="lineCanvas" class="touch-layer"></canvas>
     <div class="touch-floating-bar" id="touchFloatingBar">
       <span class="hud-stat" id="touchStats">0% | 0 ngón</span>
       <button type="button" class="hud-btn" style="background:rgba(255,255,255,0.16); color:#fff;" onclick="resetTouchGrid()">Xóa</button>
@@ -973,9 +981,11 @@
       }
     }
 
-    // --- 2. Test Cảm ứng Tràn Viền (Nền Trắng - Lưới 14x29 - Ô Xanh Lá Chuẩn Samsung + Vẽ Nét Đen) ---
-    const touchCanvas = document.getElementById('touchCanvas');
-    const ctx = touchCanvas.getContext('2d');
+    // --- 2. Test Cảm ứng Tràn Viền (2 Lớp Canvas: Lớp dưới tô ô xanh #00ff00, Lớp trên vẽ nét đen) ---
+    const gridCanvas = document.getElementById('gridCanvas');
+    const gridCtx = gridCanvas.getContext('2d');
+    const lineCanvas = document.getElementById('lineCanvas');
+    const lineCtx = lineCanvas.getContext('2d');
     const touchStats = document.getElementById('touchStats');
     const floatingBar = document.getElementById('touchFloatingBar');
     const activeTouches = {};
@@ -1006,10 +1016,16 @@
         overlay.style.height = screenH + 'px';
 
         const dpr = window.devicePixelRatio || 1;
-        touchCanvas.width = screenW * dpr;
-        touchCanvas.height = screenH * dpr;
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.scale(dpr, dpr);
+        
+        gridCanvas.width = screenW * dpr;
+        gridCanvas.height = screenH * dpr;
+        gridCtx.setTransform(1, 0, 0, 1, 0, 0);
+        gridCtx.scale(dpr, dpr);
+
+        lineCanvas.width = screenW * dpr;
+        lineCanvas.height = screenH * dpr;
+        lineCtx.setTransform(1, 0, 0, 1, 0, 0);
+        lineCtx.scale(dpr, dpr);
 
         resetTouchGrid();
       });
@@ -1022,31 +1038,32 @@
         delete activeTouches[key];
       }
       floatingBar.classList.remove('faded');
+      lineCtx.clearRect(0, 0, screenW, screenH);
       redrawTouchBoard();
       updateTouchHUD();
     }
 
     function redrawTouchBoard() {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, screenW, screenH);
+      gridCtx.fillStyle = '#ffffff';
+      gridCtx.fillRect(0, 0, screenW, screenH);
 
       const cellW = screenW / COLS;
       const cellH = screenH / ROWS;
 
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
+      gridCtx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
+      gridCtx.lineWidth = 0.8;
+      gridCtx.beginPath();
       for (let c = 0; c <= COLS; c++) {
         const x = c * cellW;
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, screenH);
+        gridCtx.moveTo(x, 0);
+        gridCtx.lineTo(x, screenH);
       }
       for (let r = 0; r <= ROWS; r++) {
         const y = r * cellH;
-        ctx.moveTo(0, y);
-        ctx.lineTo(screenW, y);
+        gridCtx.moveTo(0, y);
+        gridCtx.lineTo(screenW, y);
       }
-      ctx.stroke();
+      gridCtx.stroke();
     }
 
     function markCellAt(x, y) {
@@ -1057,9 +1074,9 @@
           gridCells[row][col] = true;
           const cellW = screenW / COLS;
           const cellH = screenH / ROWS;
-          // Màu xanh lá đặc chuẩn màn hình test Samsung (*#0*#)
-          ctx.fillStyle = '#00ff00';
-          ctx.fillRect(col * cellW + 0.5, row * cellH + 0.5, cellW - 1, cellH - 1);
+          // Vẽ trên lớp dưới (gridCtx) nên không bao giờ đè mất nét đen ở lớp trên
+          gridCtx.fillStyle = '#00ff00';
+          gridCtx.fillRect(col * cellW + 0.5, row * cellH + 0.5, cellW - 1, cellH - 1);
           updateTouchHUD();
         }
       }
@@ -1082,36 +1099,36 @@
       document.getElementById('mainContainer').style.display = 'block';
     }
 
-    touchCanvas.addEventListener('touchstart', (e) => {
+    lineCanvas.addEventListener('touchstart', (e) => {
       e.preventDefault();
       floatingBar.classList.add('faded');
       currentFingers = e.touches.length;
       for (let t of e.changedTouches) {
         activeTouches[t.identifier] = { x: t.clientX, y: t.clientY };
         markCellAt(t.clientX, t.clientY);
-        ctx.beginPath();
-        ctx.arc(t.clientX, t.clientY, 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#000000';
-        ctx.fill();
+        lineCtx.beginPath();
+        lineCtx.arc(t.clientX, t.clientY, 2.5, 0, Math.PI * 2);
+        lineCtx.fillStyle = '#000000';
+        lineCtx.fill();
       }
       updateTouchHUD();
     }, { passive: false });
 
-    touchCanvas.addEventListener('touchmove', (e) => {
+    lineCanvas.addEventListener('touchmove', (e) => {
       e.preventDefault();
       currentFingers = e.touches.length;
       for (let t of e.changedTouches) {
         const prev = activeTouches[t.identifier];
         markCellAt(t.clientX, t.clientY);
         if (prev) {
-          ctx.beginPath();
-          ctx.moveTo(prev.x, prev.y);
-          ctx.lineTo(t.clientX, t.clientY);
-          ctx.strokeStyle = '#000000';
-          ctx.lineWidth = 3;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.stroke();
+          lineCtx.beginPath();
+          lineCtx.moveTo(prev.x, prev.y);
+          lineCtx.lineTo(t.clientX, t.clientY);
+          lineCtx.strokeStyle = '#000000';
+          lineCtx.lineWidth = 3;
+          lineCtx.lineCap = 'round';
+          lineCtx.lineJoin = 'round';
+          lineCtx.stroke();
         }
         activeTouches[t.identifier] = { x: t.clientX, y: t.clientY };
       }
@@ -1130,8 +1147,8 @@
       updateTouchHUD();
     }
 
-    touchCanvas.addEventListener('touchend', handleTouchEnd, { passive: false });
-    touchCanvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
+    lineCanvas.addEventListener('touchend', handleTouchEnd, { passive: false });
+    lineCanvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
 
     // --- 3. Test Camera ---
     async function startCamera() {
