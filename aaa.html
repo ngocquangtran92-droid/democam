@@ -99,9 +99,13 @@
     body.lock-scroll {
       overflow: hidden !important;
       position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100vw;
+      height: 100vh;
+      min-height: 100%;
       padding: 0 !important;
       background-color: #ffffff;
     }
@@ -406,8 +410,9 @@
       display: none;
       position: fixed;
       inset: 0;
-      width: 100%;
-      height: 100%;
+      width: 100vw;
+      height: 100vh;
+      min-height: 100%;
       z-index: 9999;
       background: #ff0000;
       flex-direction: column;
@@ -425,13 +430,17 @@
       pointer-events: none;
     }
 
-    /* 2. Touch Canvas 2 Lớp Kiểu Samsung - phủ sát viền 100% qua cả tai thỏ */
+    /* 2. Touch Canvas 2 Lớp Kiểu Samsung - phủ sát viền trên & dưới */
     #touchOverlay {
       display: none;
       position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100vw;
+      height: 100vh;
+      min-height: 100%;
       z-index: 9999;
       background: #ffffff;
       touch-action: none;
@@ -1414,8 +1423,12 @@
     function getVisibleOverlayRect(overlay) {
       const rect = overlay.getBoundingClientRect();
       const vv = window.visualViewport;
-      const w = rect.width || (vv ? vv.width : window.innerWidth) || document.documentElement.clientWidth;
-      const h = rect.height || (vv ? vv.height : window.innerHeight) || document.documentElement.clientHeight;
+      const vvW = vv ? (vv.width + (vv.offsetLeft || 0)) : 0;
+      const vvH = vv ? (vv.height + (vv.offsetTop || 0)) : 0;
+      const docW = document.documentElement.clientWidth || 0;
+      const docH = document.documentElement.clientHeight || 0;
+      const w = Math.max(rect.width || 0, vvW, window.innerWidth || 0, docW);
+      const h = Math.max(rect.height || 0, vvH, window.innerHeight || 0, docH);
       return { width: Math.round(w), height: Math.round(h) };
     }
 
@@ -1465,11 +1478,13 @@
 
       for (let i = 0; i < targetBoxes.length; i++) {
         const b = targetBoxes[i];
+        const drawW = b.x + b.w >= screenW - 2 ? (screenW - b.x) : b.w;
+        const drawH = b.y + b.h >= screenH - 2 ? (screenH - b.y) : b.h;
         gridCtx.fillStyle = b.hit ? '#00ff00' : '#ffffff';
-        gridCtx.fillRect(b.x, b.y, b.w, b.h);
+        gridCtx.fillRect(b.x, b.y, drawW, drawH);
         gridCtx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
         gridCtx.lineWidth = 1;
-        gridCtx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+        gridCtx.strokeRect(b.x + 0.5, b.y + 0.5, Math.max(1, drawW - 1), Math.max(1, drawH - 1));
       }
     }
 
