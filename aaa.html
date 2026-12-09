@@ -285,7 +285,7 @@
       pointer-events: none;
     }
 
-    /* 2. Touch Canvas Tràn 100% (Nền Trắng - Lưới Nhỏ - Nét Đen) */
+    /* 2. Touch Canvas Tràn 100% (Nền Trắng - Lưới Nhỏ - Ô Xanh Lá + Nét Đen) */
     #touchOverlay {
       display: none;
       position: fixed;
@@ -506,7 +506,7 @@
           </div>
           <div>
             <div class="card-title">Cảm ứng tràn viền</div>
-            <div class="card-desc">Lưới nhỏ nền trắng & vẽ nét đen</div>
+            <div class="card-desc">Lưới nhỏ nền trắng & ô xanh lá</div>
           </div>
         </button>
 
@@ -583,7 +583,7 @@
         <div class="panel-title">2. Test Cảm ứng Tràn Viền</div>
         <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
-      <p class="note">Mở lưới ô nhỏ nền trắng phủ kín sát 4 mép viền. Vuốt kiểm tra đường vẽ nét đen mượt mà và đặt cùng lúc 5–10 ngón tay để kiểm tra đa điểm.</p>
+      <p class="note">Mở lưới ô nhỏ nền trắng phủ kín sát 4 mép viền. Ô nào quét qua sẽ sáng xanh lá kèm đường vẽ nét đen để kiểm tra điểm liệt và đa điểm 10 ngón.</p>
       <div class="btn-row">
         <button type="button" class="btn btn-primary" onclick="startTouchTest()">Mở lưới cảm ứng tràn viền</button>
       </div>
@@ -973,15 +973,15 @@
       }
     }
 
-    // --- 2. Test Cảm ứng Tràn Viền (Nền Trắng - Ô Lưới Nhỏ Gấp Đôi - Chỉ Vẽ Đường Đen) ---
+    // --- 2. Test Cảm ứng Tràn Viền (Nền Trắng - Ô Nhỏ - Tô Xanh Lá Ô Vừa Quét + Vẽ Nét Đen) ---
     const touchCanvas = document.getElementById('touchCanvas');
     const ctx = touchCanvas.getContext('2d');
     const touchStats = document.getElementById('touchStats');
     const floatingBar = document.getElementById('touchFloatingBar');
     const activeTouches = {};
 
-    const COLS = 18; // Nhỏ lại một nửa so với 9 cột ban đầu
-    const ROWS = 36; // Nhỏ lại một nửa so với 18 hàng ban đầu
+    const COLS = 18;
+    const ROWS = 36;
     let gridCells = [];
     let screenW = 0;
     let screenH = 0;
@@ -1027,14 +1027,12 @@
     }
 
     function redrawTouchBoard() {
-      // Nền trắng tinh khiết
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, screenW, screenH);
 
       const cellW = screenW / COLS;
       const cellH = screenH / ROWS;
 
-      // Kẻ lưới ô vuông nhỏ mảnh trên nền trắng
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
       ctx.lineWidth = 0.75;
       ctx.beginPath();
@@ -1057,6 +1055,11 @@
       if (row >= 0 && row < ROWS && col >= 0 && col < COLS) {
         if (!gridCells[row][col]) {
           gridCells[row][col] = true;
+          const cellW = screenW / COLS;
+          const cellH = screenH / ROWS;
+          // Lên màu xanh lá cho ô vừa quét qua
+          ctx.fillStyle = 'rgba(34, 197, 94, 0.45)';
+          ctx.fillRect(col * cellW + 0.5, row * cellH + 0.5, cellW - 1, cellH - 1);
           updateTouchHUD();
         }
       }
@@ -1086,7 +1089,6 @@
       for (let t of e.changedTouches) {
         activeTouches[t.identifier] = { x: t.clientX, y: t.clientY };
         markCellAt(t.clientX, t.clientY);
-        // Chấm đen nhỏ tại điểm chạm đầu tiên
         ctx.beginPath();
         ctx.arc(t.clientX, t.clientY, 2.5, 0, Math.PI * 2);
         ctx.fillStyle = '#000000';
@@ -1102,7 +1104,6 @@
         const prev = activeTouches[t.identifier];
         markCellAt(t.clientX, t.clientY);
         if (prev) {
-          // Vẽ đường đi màu đen theo ngón tay, không tô nền ô
           ctx.beginPath();
           ctx.moveTo(prev.x, prev.y);
           ctx.lineTo(t.clientX, t.clientY);
