@@ -7,7 +7,7 @@
   <!-- Cấu hình chạy tràn viền 100% khi Thêm vào Màn hình chính iPhone -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" id="metaStatusBar" />
   <meta name="apple-mobile-web-app-title" content="Test iPhone" />
   <meta name="theme-color" content="#f1f5f9" id="metaThemeColor" />
 
@@ -32,7 +32,8 @@
       --shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
     }
 
-    /* Giao diện Xanh Pro dịu mắt */
+    /* Giao diện Xanh Pro dịu mắt - gắn trên cả html và body */
+    html.theme-blue,
     body.theme-blue {
       --bg: #e0f2fe;
       --card: #ffffff;
@@ -51,7 +52,8 @@
       --shadow: 0 4px 14px rgba(2, 132, 199, 0.08);
     }
 
-    /* Giao diện Tối (Dark Mode) */
+    /* Giao diện Tối (Dark Mode) - gắn trên cả html và body */
+    html.theme-dark,
     body.theme-dark {
       --bg: #0b0f19;
       --card: #151c2c;
@@ -79,20 +81,27 @@
       -webkit-user-select: none;
       user-select: none;
     }
-    html, body {
-      background: var(--bg);
-      color: var(--text);
+    html {
+      background-color: var(--bg);
       min-height: 100%;
+      min-height: -webkit-fill-available;
       width: 100%;
-      overflow-x: hidden;
-      transition: background 0.2s ease, color 0.2s ease;
     }
     body {
-      padding: calc(env(safe-area-inset-top, 20px) + 10px) 16px calc(env(safe-area-inset-bottom, 20px) + 24px);
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      min-height: -webkit-fill-available;
+      width: 100%;
+      overflow-x: hidden;
+      padding: calc(env(safe-area-inset-top, 20px) + 10px) 16px calc(env(safe-area-inset-bottom, 20px) + 28px);
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
     body.lock-scroll {
       overflow: hidden !important;
       height: 100vh;
+      height: 100dvh;
       padding: 0 !important;
     }
     .container {
@@ -479,14 +488,48 @@
       cursor: pointer;
     }
 
-    /* 3. Camera */
+    /* 3. Camera Categories */
+    .cam-category-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .cam-cat-btn {
+      background: var(--surface-sub);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 11px 6px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      text-align: center;
+    }
+    .cam-cat-btn span.sub {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .cam-cat-btn.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .cam-cat-btn.active span.sub {
+      color: var(--primary);
+    }
     .video-box {
       width: 100%;
       aspect-ratio: 3/4;
       background: #0f172a;
       border-radius: 14px;
       overflow: hidden;
-      margin-bottom: 12px;
+      margin-bottom: 8px;
     }
     video {
       width: 100%;
@@ -536,6 +579,7 @@
       border-radius: 10px;
       padding: 10px 12px;
     }
+    html.theme-dark .speaker-warning,
     body.theme-dark .speaker-warning {
       color: #fde68a;
     }
@@ -663,7 +707,7 @@
           </div>
           <div>
             <div class="card-title">Camera Trước / Sau</div>
-            <div class="card-desc">Soi đốm bụi & lấy nét</div>
+            <div class="card-desc">Chọn từng mục camera riêng</div>
           </div>
         </button>
 
@@ -753,18 +797,33 @@
       </div>
     </div>
 
-    <!-- 3. Panel Camera -->
+    <!-- 3. Panel Camera chia theo từng mục -->
     <div class="panel" id="panel-camera">
       <div class="panel-header">
-        <div class="panel-title">3. Test Camera Trước & Sau</div>
+        <div class="panel-title">3. Test Các Mục Camera</div>
         <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
+
+      <div class="cam-category-grid">
+        <button type="button" class="cam-cat-btn" id="camCat-front" onclick="selectCameraCategory('front', this)">
+          📷 Cam Trước
+          <span class="sub">Selfie / FaceID</span>
+        </button>
+        <button type="button" class="cam-cat-btn active" id="camCat-back" onclick="selectCameraCategory('back', this)">
+          📷 Cam Sau Chính
+          <span class="sub">Ống kính chính</span>
+        </button>
+        <button type="button" class="cam-cat-btn" id="camCat-extra" onclick="selectCameraCategory('extra', this)">
+          📷 Cam Phụ / Rộng
+          <span class="sub">Ultra Wide / Tele</span>
+        </button>
+      </div>
+
       <div class="video-box">
         <video id="camPreview" autoplay playsinline muted></video>
       </div>
-      <div class="btn-row">
-        <button type="button" class="btn btn-primary" onclick="switchCamera()">Đổi Camera (Trước / Sau)</button>
-      </div>
+      <p class="note" id="cameraStatus">Bấm vào từng mục camera ở trên để mở trực tiếp camera của máy.</p>
+
       <div class="btn-row">
         <button type="button" class="btn btn-danger" onclick="setStatus('camera', false)">LỖI ✕</button>
         <button type="button" class="btn btn-success" onclick="setStatus('camera', true)">ĐẠT ✓</button>
@@ -923,11 +982,23 @@
     function applyTheme(idx) {
       currentThemeIdx = idx;
       const t = themes[idx];
-      document.body.classList.remove('theme-blue', 'theme-dark');
-      if (t.className) document.body.classList.add(t.className);
+      const htmlEl = document.documentElement;
+      const bodyEl = document.body;
+
+      htmlEl.classList.remove('theme-blue', 'theme-dark');
+      bodyEl.classList.remove('theme-blue', 'theme-dark');
+
+      if (t.className) {
+        htmlEl.classList.add(t.className);
+        bodyEl.classList.add(t.className);
+      }
+
       document.getElementById('themeToggleBtn').textContent = t.label;
       const metaTheme = document.getElementById('metaThemeColor');
       if (metaTheme) metaTheme.setAttribute('content', t.themeColor);
+      const metaStatus = document.getElementById('metaStatusBar');
+      if (metaStatus) metaStatus.setAttribute('content', t.statusBar);
+
       try { localStorage.setItem('diag_theme_id', t.id); } catch (e) {}
     }
 
@@ -935,7 +1006,6 @@
       applyTheme((currentThemeIdx + 1) % themes.length);
     }
 
-    // Khôi phục giao diện đã chọn (mặc định là Sáng)
     try {
       const savedTheme = localStorage.getItem('diag_theme_id');
       const foundIdx = themes.findIndex(t => t.id === savedTheme);
@@ -1000,7 +1070,7 @@
     let micRecordTimer = null;
     let micPlaybackAudio = null;
     let micPlaybackUrl = null;
-    let facingMode = 'environment';
+    let activeCameraCategory = 'back';
 
     function stopMicPlayback() {
       if (micPlaybackAudio) {
@@ -1047,6 +1117,8 @@
         currentStream.getTracks().forEach(t => t.stop());
         currentStream = null;
       }
+      const videoEl = document.getElementById('camPreview');
+      if (videoEl) videoEl.srcObject = null;
       if (micAnimId) {
         cancelAnimationFrame(micAnimId);
         micAnimId = null;
@@ -1073,7 +1145,10 @@
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       document.getElementById(`panel-${name}`).classList.add('active');
 
-      if (name === 'camera') startCamera();
+      if (name === 'camera') {
+        const activeBtn = document.getElementById(`camCat-${activeCameraCategory}`);
+        openCameraCategory(activeCameraCategory, activeBtn);
+      }
       if (name === 'mic') startMic();
     }
 
@@ -1443,23 +1518,82 @@
     lineCanvas.addEventListener('touchend', handleTouchEnd, { passive: false });
     lineCanvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
 
-    // --- 3. Test Camera ---
-    async function startCamera() {
-      stopHardwareStreams();
+    // --- 3. Test Camera chia theo từng mục ---
+    function selectCameraCategory(category, btnEl) {
+      activeCameraCategory = category;
+      openCameraCategory(category, btnEl);
+    }
+
+    async function findExtraBackCameraDeviceId() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return null;
       try {
-        currentStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: facingMode },
-          audio: false
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(d => d.kind === 'videoinput');
+        if (videoDevices.length <= 1) return null;
+
+        const extraCandidate = videoDevices.find(d => {
+          const lbl = (d.label || '').toLowerCase();
+          return lbl.includes('ultra') || lbl.includes('wide') || lbl.includes('tele') || lbl.includes('0.5') || lbl.includes('2x') || lbl.includes('3x') || lbl.includes('back') || lbl.includes('rear');
         });
-        document.getElementById('camPreview').srcObject = currentStream;
-      } catch (err) {
-        alert('Không mở được Camera. Vui lòng cấp quyền Camera cho Safari.');
+        if (extraCandidate) return extraCandidate.deviceId;
+
+        // Nếu có nhiều camera nhưng không có nhãn tên cụ thể, lấy camera video thứ 2 trở đi
+        return videoDevices[1] ? videoDevices[1].deviceId : null;
+      } catch (e) {
+        return null;
       }
     }
 
-    function switchCamera() {
-      facingMode = facingMode === 'environment' ? 'user' : 'environment';
-      startCamera();
+    async function openCameraCategory(category, btnEl) {
+      stopHardwareStreams();
+      document.querySelectorAll('.cam-cat-btn').forEach(b => b.classList.remove('active'));
+      const targetBtn = btnEl || document.getElementById(`camCat-${category}`);
+      if (targetBtn) targetBtn.classList.add('active');
+
+      const statusEl = document.getElementById('cameraStatus');
+      const videoEl = document.getElementById('camPreview');
+
+      let constraints = { video: { facingMode: 'environment' }, audio: false };
+      let labelName = 'Camera Sau Chính';
+
+      if (category === 'front') {
+        constraints = { video: { facingMode: 'user' }, audio: false };
+        labelName = 'Camera Trước';
+      } else if (category === 'extra') {
+        labelName = 'Camera Phụ / Góc Rộng / Tele';
+        const extraId = await findExtraBackCameraDeviceId();
+        if (extraId) {
+          constraints = { video: { deviceId: { exact: extraId } }, audio: false };
+        } else {
+          constraints = { video: { facingMode: 'environment' }, audio: false };
+        }
+      }
+
+      if (statusEl) statusEl.textContent = `Đang mở ${labelName}...`;
+
+      try {
+        currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+        videoEl.srcObject = currentStream;
+        const trackLabel = currentStream.getVideoTracks()[0]?.label || labelName;
+        if (statusEl) {
+          if (category === 'extra' && !constraints.video.deviceId) {
+            statusEl.textContent = `Đang mở ${labelName} (${trackLabel}). Trên trình duyệt iPhone, ống kính phụ có thể gộp chung vào luồng camera sau.`;
+          } else {
+            statusEl.textContent = `Đang mở: ${trackLabel}`;
+          }
+        }
+      } catch (err) {
+        // Fallback sang facingMode nếu deviceId exact không khả dụng
+        if (constraints.video && constraints.video.deviceId) {
+          try {
+            currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+            videoEl.srcObject = currentStream;
+            if (statusEl) statusEl.textContent = `Đang mở camera sau mặc định (${labelName}).`;
+            return;
+          } catch (e2) {}
+        }
+        if (statusEl) statusEl.textContent = `Không mở được ${labelName}. Vui lòng kiểm tra quyền Camera.`;
+      }
     }
 
     // --- 4. Test Micro (Đo cường độ + Ghi âm 10 giây & Phát lại WAV chuẩn iOS) ---
