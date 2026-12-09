@@ -329,7 +329,7 @@
       pointer-events: none;
     }
 
-    /* 2. Touch Canvas 2 Lớp Kiểu Samsung (Ô viền + 2 đường chéo chữ X độc lập) */
+    /* 2. Touch Canvas 2 Lớp Kiểu Samsung (Ô viền + 2 đường chéo chữ X nối tiếp không đè) */
     #touchOverlay {
       display: none;
       position: fixed;
@@ -634,7 +634,7 @@
         <div class="panel-title">2. Test Cảm ứng Kiểu Samsung</div>
         <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
-      <p class="note">Vẽ khung ô vuông quanh 4 viền (tự chừa lề thanh trạng thái) kèm 2 đường chéo chữ X thẳng hàng chuẩn Samsung. Vuốt qua ô nào sẽ sáng xanh lá #00ff00.</p>
+      <p class="note">Vẽ khung ô vuông quanh 4 viền (tự chừa lề thanh trạng thái) kèm 2 đường chéo chữ X nối tiếp nhau không đè. Vuốt qua ô nào sẽ sáng xanh lá #00ff00.</p>
       
       <div class="size-picker">
         <div class="size-picker-label">
@@ -1095,7 +1095,7 @@
       }
     }
 
-    // --- 2. Test Cảm ứng Kiểu Samsung (Kích thước ô tùy chỉnh, không phụ thuộc lưới cố định) ---
+    // --- 2. Test Cảm ứng Kiểu Samsung (Ô viền + 2 đường chéo X nối tiếp nhau không đè) ---
     const gridCanvas = document.getElementById('gridCanvas');
     const gridCtx = gridCanvas.getContext('2d');
     const lineCanvas = document.getElementById('lineCanvas');
@@ -1143,27 +1143,30 @@
         boxes.push({ x: (cols - 1) * boxW, y: topOffset + r * boxH, w: boxW, h: boxH, hit: false });
       }
 
-      // 2. Vẽ 2 đường chéo chữ X thẳng hàng tự do từ 4 góc trong (không phụ thuộc ô lưới)
+      // 2. Vẽ 2 đường chéo chữ X: ô này nối tiếp sát ô kia, tuyệt đối không chồng đè lên nhau
       const xStart = boxW;
       const xEnd = w - boxW * 2;
       const yStart = topOffset + boxH;
       const yEnd = topOffset + usableH - boxH * 2;
 
-      const diagLen = Math.hypot(xEnd - xStart, yEnd - yStart);
-      const stepSize = Math.min(boxW, boxH) * 0.88;
-      const steps = Math.max(2, Math.floor(diagLen / stepSize));
+      const spanX = Math.abs(xEnd - xStart);
+      const spanY = Math.abs(yEnd - yStart);
+      // Chọn số bước để khoảng cách giữa hai ô liên tiếp >= boxW (theo X) và >= boxH (theo Y)
+      const steps = Math.max(1, Math.floor(Math.min(spanX / boxW, spanY / boxH)));
 
       for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
+        const t = steps > 0 ? (i / steps) : 0;
         const py = yStart + t * (yEnd - yStart);
 
         // Đường chéo 1: Trái-Trên -> Phải-Dưới
         const px1 = xStart + t * (xEnd - xStart);
         boxes.push({ x: px1, y: py, w: boxW, h: boxH, hit: false });
 
-        // Đường chéo 2: Phải-Trên -> Trái-Dưới
+        // Đường chéo 2: Phải-Trên -> Trái-Dưới (bỏ qua nếu trùng khít ô tâm của đường chéo 1)
         const px2 = xEnd - t * (xEnd - xStart);
-        boxes.push({ x: px2, y: py, w: boxW, h: boxH, hit: false });
+        if (Math.abs(px2 - px1) >= boxW * 0.95) {
+          boxes.push({ x: px2, y: py, w: boxW, h: boxH, hit: false });
+        }
       }
 
       return boxes;
