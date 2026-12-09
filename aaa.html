@@ -285,7 +285,7 @@
       pointer-events: none;
     }
 
-    /* 2. Touch Canvas Tràn 100% (Nền Trắng - Lưới Nhỏ - Ô Xanh Lá + Nét Đen) */
+    /* 2. Touch Canvas Tràn 100% (Nền Trắng - Lưới 14x29 - Ô Xanh Lá Chuẩn Samsung + Nét Đen) */
     #touchOverlay {
       display: none;
       position: fixed;
@@ -506,7 +506,7 @@
           </div>
           <div>
             <div class="card-title">Cảm ứng tràn viền</div>
-            <div class="card-desc">Lưới nhỏ nền trắng & ô xanh lá</div>
+            <div class="card-desc">Lưới 14×29 nền trắng & ô xanh lá</div>
           </div>
         </button>
 
@@ -583,7 +583,7 @@
         <div class="panel-title">2. Test Cảm ứng Tràn Viền</div>
         <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
-      <p class="note">Mở lưới ô nhỏ nền trắng phủ kín sát 4 mép viền. Ô nào quét qua sẽ sáng xanh lá kèm đường vẽ nét đen để kiểm tra điểm liệt và đa điểm 10 ngón.</p>
+      <p class="note">Mở lưới 14×29 ô vuông nền trắng phủ kín sát 4 mép viền. Ô nào quét qua sẽ sáng xanh lá chuẩn Samsung kèm đường vẽ nét đen để kiểm tra điểm liệt và đa điểm 10 ngón.</p>
       <div class="btn-row">
         <button type="button" class="btn btn-primary" onclick="startTouchTest()">Mở lưới cảm ứng tràn viền</button>
       </div>
@@ -973,7 +973,7 @@
       }
     }
 
-    // --- 2. Test Cảm ứng Tràn Viền (Nền Trắng - Ô Nhỏ - Tô Xanh Lá Ô Vừa Quét + Vẽ Nét Đen) ---
+    // --- 2. Test Cảm ứng Tràn Viền (Nền Trắng - Lưới 14x29 - Ô Xanh Lá Chuẩn Samsung + Vẽ Nét Đen) ---
     const touchCanvas = document.getElementById('touchCanvas');
     const ctx = touchCanvas.getContext('2d');
     const touchStats = document.getElementById('touchStats');
@@ -1033,8 +1033,8 @@
       const cellW = screenW / COLS;
       const cellH = screenH / ROWS;
 
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
-      ctx.lineWidth = 0.75;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
+      ctx.lineWidth = 0.8;
       ctx.beginPath();
       for (let c = 0; c <= COLS; c++) {
         const x = c * cellW;
@@ -1057,8 +1057,8 @@
           gridCells[row][col] = true;
           const cellW = screenW / COLS;
           const cellH = screenH / ROWS;
-          // Lên màu xanh lá cho ô vừa quét qua
-          ctx.fillStyle = 'rgba(34, 197, 94, 0.45)';
+          // Màu xanh lá đặc chuẩn màn hình test Samsung (*#0*#)
+          ctx.fillStyle = '#00ff00';
           ctx.fillRect(col * cellW + 0.5, row * cellH + 0.5, cellW - 1, cellH - 1);
           updateTouchHUD();
         }
