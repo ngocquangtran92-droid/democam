@@ -268,11 +268,9 @@
     #colorOverlay {
       display: none;
       position: fixed;
-      top: 0;
-      left: 0;
+      inset: 0;
       width: 100vw;
       height: 100lvh;
-      min-height: calc(100vh + 60px);
       z-index: 9999;
       background: #ff0000;
       flex-direction: column;
@@ -294,19 +292,16 @@
     #touchOverlay {
       display: none;
       position: fixed;
-      top: 0;
-      left: 0;
+      inset: 0;
       width: 100vw;
       height: 100lvh;
-      min-height: calc(100vh + 60px);
       z-index: 9999;
       background: #050810;
       touch-action: none;
     }
     #touchCanvas {
       position: absolute;
-      top: 0;
-      left: 0;
+      inset: 0;
       width: 100%;
       height: 100%;
       display: block;
@@ -328,7 +323,8 @@
       transition: opacity 0.2s ease;
     }
     .touch-floating-bar.faded {
-      opacity: 0.2;
+      opacity: 0.15;
+      pointer-events: none;
     }
     .hud-stat {
       font-size: 12px;
@@ -773,6 +769,7 @@
       speaker: 'Loa trên & Loa dưới',
       gyro: 'Cảm biến xoay (Gyro)'
     };
+
     let latestFps = 'Đang đo';
     let frameCount = 0;
     let lastFpsTime = performance.now();
@@ -796,6 +793,7 @@
       lastFpsTime = performance.now();
       requestAnimationFrame(trackFps);
     }, 400);
+
     // --- Điều hướng & Dọn dẹp tài nguyên ---
     let currentStream = null;
     let micAudioCtx = null;
@@ -1021,6 +1019,10 @@
     function resetTouchGrid() {
       gridCells = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
       currentFingers = 0;
+      for (let key in activeTouches) {
+        delete activeTouches[key];
+      }
+      floatingBar.classList.remove('faded');
       redrawTouchBoard();
       updateTouchHUD();
     }
@@ -1112,7 +1114,7 @@
       updateTouchHUD();
     }, { passive: false });
 
-    touchCanvas.addEventListener('touchend', (e) => {
+    function handleTouchEnd(e) {
       e.preventDefault();
       currentFingers = e.touches.length;
       if (currentFingers === 0) {
@@ -1122,7 +1124,10 @@
         delete activeTouches[t.identifier];
       }
       updateTouchHUD();
-    }, { passive: false });
+    }
+
+    touchCanvas.addEventListener('touchend', handleTouchEnd, { passive: false });
+    touchCanvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
 
     // --- 3. Test Camera ---
     async function startCamera() {
@@ -1174,16 +1179,16 @@
       }
     }
 
-    // --- 5. Tạo file WAV Stereo 2 kênh thuần túy (Phát WAV stereo để kiểm tra riêng tín hiệu từng kênh) ---
+    // --- 5. Tạo file WAV Stereo 2 kênh thuần túy ---
     let activeAudioEl = null;
     let activeBlobUrl = null;
 
     function buildStereoWavUrl(freq, targetSpeaker) {
       const sampleRate = 44100;
-      const durationSec = 1.4; // 1 chu kỳ gồm 2 nhịp Bíp - Bíp lặp lại
+      const durationSec = 1.4;
       const numSamples = Math.floor(sampleRate * durationSec);
-      const numChannels = 2; // Stereo 2 kênh
-      const bytesPerSample = 2; // 16-bit PCM
+      const numChannels = 2;
+      const bytesPerSample = 2;
       const dataSize = numSamples * numChannels * bytesPerSample;
       const buffer = new ArrayBuffer(44 + dataSize);
       const view = new DataView(buffer);
@@ -1194,18 +1199,17 @@
         }
       }
 
-      // Header chuẩn WAV PCM 16-bit Stereo
       writeStr(0, 'RIFF');
       view.setUint32(4, 36 + dataSize, true);
       writeStr(8, 'WAVE');
       writeStr(12, 'fmt ');
       view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true); // PCM
-      view.setUint16(22, numChannels, true); // 2 channels
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
       view.setUint32(24, sampleRate, true);
       view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
       view.setUint16(32, numChannels * bytesPerSample, true);
-      view.setUint16(34, 16, true); // 16-bit
+      view.setUint16(34, 16, true);
       writeStr(36, 'data');
       view.setUint32(40, dataSize, true);
 
@@ -1214,7 +1218,6 @@
 
       for (let i = 0; i < numSamples; i++) {
         const t = i / sampleRate;
-        // Tạo 2 nhịp bíp ngắn rõ ràng trong 1.4 giây (0.0-0.25s và 0.4-0.65s)
         const inBeep1 = (t >= 0.02 && t <= 0.26);
         const inBeep2 = (t >= 0.40 && t <= 0.64);
         const inBeep = inBeep1 || inBeep2;
@@ -1227,9 +1230,7 @@
         const wave = Math.sin(2 * Math.PI * freq * t) * amp * envelope;
         const pcmVal = Math.max(-32767, Math.min(32767, Math.round(wave * 32767)));
 
-        // Kênh trái: chỉ có tín hiệu khi chọn top hoặc both.
         const leftSample = (targetSpeaker === 'top' || targetSpeaker === 'both') ? pcmVal : 0;
-        // Kênh phải: chỉ có tín hiệu khi chọn bottom hoặc both.
         const rightSample = (targetSpeaker === 'bottom' || targetSpeaker === 'both') ? pcmVal : 0;
 
         view.setInt16(offset, leftSample, true);
