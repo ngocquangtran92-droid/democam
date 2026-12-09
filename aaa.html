@@ -1603,7 +1603,7 @@
     let camReqId = 0;           // mỗi lần mở/đóng camera tăng 1 => lệnh cũ đang chờ tự hủy
     let camList = [];           // danh sách camera đọc được lần gần nhất
 
-    // Chỉ dùng để đặt tên/icon cho đẹp. Không có tên khớp thì vẫn có nút (hiện đúng tên máy báo).
+    // Nhận diện nhãn camera; bỏ các đầu vào ghép/Desk View khỏi danh sách chọn.
     const CAM_RE = {
       desk: /desk|mặt bàn/i,
       front: /front|user|selfie|truedepth|facetime|trước/i,
@@ -1639,7 +1639,7 @@
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
         const all = await navigator.mediaDevices.enumerateDevices();
-        return all.filter(d => d.kind === 'videoinput');
+        return all.filter(d => d.kind === 'videoinput' && !['virtual', 'desk'].includes(classifyCam(d.label)));
       } catch (e) {
         return [];
       }
