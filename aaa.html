@@ -538,7 +538,7 @@
           </div>
           <div>
             <div class="card-title">Loa Trên & Loa Dưới</div>
-            <div class="card-desc">Tách riêng WAV Stereo</div>
+            <div class="card-desc">Kiểm tra tín hiệu trái / phải</div>
           </div>
         </button>
 
@@ -635,7 +635,7 @@
     <!-- 5. Panel Loa -->
     <div class="panel" id="panel-speaker">
       <div class="panel-header">
-        <div class="panel-title">5. Test Từng Loa Riêng Biệt</div>
+        <div class="panel-title">5. Kiểm Tra Kênh Âm Thanh</div>
         <button type="button" class="btn btn-ghost" onclick="closeAllTests()">Đóng</button>
       </div>
       
@@ -666,8 +666,9 @@
       </div>
 
       <p class="note">
-        <strong>Lưu ý quan trọng:</strong> Sử dụng luồng âm thanh WAV Stereo gốc. Nếu vẫn nghe cả 2 loa phát cùng lúc, hãy kiểm tra <em>Cài đặt &rarr; Trợ năng &rarr; Âm thanh &amp; Hình ảnh</em> và tắt mục <strong>Âm thanh đơn sắc (Mono Audio)</strong>.
+        <strong>Lưu ý:</strong> Bài test gửi tín hiệu riêng vào kênh trái hoặc phải. iPhone/Safari có thể định tuyến hoặc trộn âm thanh, nên việc chọn một kênh không đảm bảo chỉ một loa vật lý phát. Nếu nghe cả hai bên, hãy kiểm tra Mono Audio và thiết bị âm thanh đang kết nối.
       </p>
+      <p class="note" id="speakerStatus" aria-live="polite"></p>
       <div class="btn-row">
         <button type="button" class="btn btn-danger" onclick="setStatus('speaker', false)">LỖI ✕</button>
         <button type="button" class="btn btn-success" onclick="setStatus('speaker', true)">ĐẠT ✓</button>
@@ -1167,7 +1168,7 @@
       }
     }
 
-    // --- 5. Tạo file WAV Stereo 2 kênh thuần túy (Tách biệt 100% Loa Trên & Loa Dưới trên iOS) ---
+    // --- 5. Tạo file WAV Stereo 2 kênh thuần túy (Phát WAV stereo để kiểm tra riêng tín hiệu từng kênh) ---
     let activeAudioEl = null;
     let activeBlobUrl = null;
 
@@ -1210,14 +1211,19 @@
         // Tạo 2 nhịp bíp ngắn rõ ràng trong 1.4 giây (0.0-0.25s và 0.4-0.65s)
         const inBeep1 = (t >= 0.02 && t <= 0.26);
         const inBeep2 = (t >= 0.40 && t <= 0.64);
-        const envelope = (inBeep1 || inBeep2) ? 1.0 : 0.0;
+        const inBeep = inBeep1 || inBeep2;
+        const beepStart = inBeep1 ? 0.02 : 0.40;
+        const beepEnd = inBeep1 ? 0.26 : 0.64;
+        const rampSec = 0.008;
+        const edge = Math.min((t - beepStart) / rampSec, (beepEnd - t) / rampSec);
+        const envelope = inBeep ? Math.max(0, Math.min(1, edge)) : 0;
 
         const wave = Math.sin(2 * Math.PI * freq * t) * amp * envelope;
         const pcmVal = Math.max(-32767, Math.min(32767, Math.round(wave * 32767)));
 
-        // Kênh Trái (Left = Loa Trên): bằng 0 tuyệt đối nếu chỉ chọn 'bottom'
+        // Kênh trái: chỉ có tín hiệu khi chọn top hoặc both.
         const leftSample = (targetSpeaker === 'top' || targetSpeaker === 'both') ? pcmVal : 0;
-        // Kênh Phải (Right = Loa Dưới): bằng 0 tuyệt đối nếu chỉ chọn 'top'
+        // Kênh phải: chỉ có tín hiệu khi chọn bottom hoặc both.
         const rightSample = (targetSpeaker === 'bottom' || targetSpeaker === 'both') ? pcmVal : 0;
 
         view.setInt16(offset, leftSample, true);
@@ -1238,7 +1244,12 @@
       activeAudioEl = new Audio(activeBlobUrl);
       activeAudioEl.loop = true;
       activeAudioEl.playsInline = true;
-      activeAudioEl.play().catch(() => {});
+      const status = document.getElementById('speakerStatus');
+      if (status) status.textContent = 'Đang phát tín hiệu. Nếu nghe cả hai loa, có thể iPhone/Safari đang trộn hoặc định tuyến hai kênh.';
+      activeAudioEl.play().catch((err) => {
+        if (status) status.textContent = `Không phát được âm thanh: ${err.message || err}. Hãy chạm lại nút hoặc kiểm tra cài đặt âm thanh.`;
+        stopTone();
+      });
     }
 
     function stopTone() {
